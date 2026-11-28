@@ -218,8 +218,6 @@
     <string name="search">검색</string>
     <string name="search_apps">앱 검색</string>
     <string name="search_modules">모듈 검색</string>
-    <string name="settings_sucompat">레거시 su 호환성</string>
-    <string name="settings_sucompat_summary">레거시 su 호환성 활성화 (su가 작동하지 않을 때)</string>
     <string name="warning_of_meta_module_summary">이 모듈은 /system을 마운트하려고 합니다. 메타 모듈이 이를 처리합니다. 그렇지 않으면 작동하지 않을 수 있습니다.</string>
     <string name="warning_of_meta_module_title">Meta 모듈 필요</string>
     <string name="settings_jailbreak_mode">탈옥 모드</string>

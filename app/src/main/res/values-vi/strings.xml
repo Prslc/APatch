@@ -218,8 +218,6 @@
     <string name="search">Tìm kiếm</string>
     <string name="search_apps">Tìm kiếm ứng dụng</string>
     <string name="search_modules">Tìm kiếm mô-đun</string>
-    <string name="settings_sucompat">Tương thích su cũ</string>
-    <string name="settings_sucompat_summary">Bật tương thích su cũ (cho khi su không hoạt động)</string>
     <string name="warning_of_meta_module_summary">Mô-đun này muốn mount /system, mô-đun meta sẽ xử lý việc đó. Nếu không, nó có thể không hoạt động.</string>
     <string name="warning_of_meta_module_title">Yêu cầu mô-đun meta</string>
     <string name="settings_jailbreak_mode">Chế độ jailbreak</string>

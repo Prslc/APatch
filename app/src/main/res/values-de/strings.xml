@@ -218,8 +218,6 @@
     <string name="search">Suchen</string>
     <string name="search_apps">Apps suchen</string>
     <string name="search_modules">Module suchen</string>
-    <string name="settings_sucompat">Alte su-Kompatibilität</string>
-    <string name="settings_sucompat_summary">Alt-su-Kompatibilität aktivieren (falls su nicht funktioniert)</string>
     <string name="warning_of_meta_module_summary">Dieses Modul möchte /system mounten; die Metamodul übernimmt das. Andernfalls funktioniert es möglicherweise nicht.</string>
     <string name="warning_of_meta_module_title">Metamodul erforderlich</string>
     <string name="settings_jailbreak_mode">Jailbreak-Modus</string>

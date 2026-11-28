@@ -15,7 +15,6 @@ data class SettingsUiState(
     val isKpatchReady: Boolean = false,
     val isApatchReady: Boolean = false,
     val isGlobalNamespaceEnabled: Boolean = false,
-    val sucompatEnabled: Boolean = false,
     val selinuxHideEnabled: Boolean = false,
     val enableWebDebugging: Boolean = false,
     val checkUpdate: Boolean = true,

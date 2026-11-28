@@ -202,8 +202,6 @@
     <string name="settings_night_mode_follow_sys">Følg systemets mørke tema</string>
     <string name="settings_night_mode_follow_sys_summary">Skift automatisk til mørkt tema baseret på systemindstillingerne</string>
     <string name="settings_night_theme_enabled">Aktivér mørkt tema</string>
-    <string name="settings_sucompat">Legacy su-kompatibilitet</string>
-    <string name="settings_sucompat_summary">Enable path_probe hooks for legacy su compatibility</string>
     <string name="settings_use_system_color_theme">Systemets farvetema</string>
     <string name="settings_use_system_color_theme_summary">Brug et farvetema genereret af systemet baseret på den aktuelle tapet</string>
     <string name="su_hide_system_apps">Skjul systemapps</string>

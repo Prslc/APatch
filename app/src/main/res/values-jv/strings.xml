@@ -202,8 +202,6 @@
     <string name="settings_night_mode_follow_sys">Tindakake tema peteng sistem</string>
     <string name="settings_night_mode_follow_sys_summary">Kanthi otomatis ngalih menyang tema peteng adhedhasar setelan sistem</string>
     <string name="settings_night_theme_enabled">Aktifake tema peteng</string>
-    <string name="settings_sucompat">Kompatibilitas su lawas</string>
-    <string name="settings_sucompat_summary">Aktifake kompatibilitas su lawas (yen su ora bisa digunakake)</string>
     <string name="settings_use_system_color_theme">Tema werna sistem</string>
     <string name="settings_use_system_color_theme_summary">Gunakake tema werna sing digawe dening sistem adhedhasar wallpaper saiki</string>
     <string name="su_hide_system_apps">Ndhelikake aplikasi sistem</string>

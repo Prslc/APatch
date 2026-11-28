@@ -202,8 +202,6 @@
     <string name="settings_night_mode_follow_sys">Sekti sistemos tamsiąją temą</string>
     <string name="settings_night_mode_follow_sys_summary">Automatiškai perjungti tamsiąją temą pagal sistemos nustatymus</string>
     <string name="settings_night_theme_enabled">Įgalinti tamsiąją temą</string>
-    <string name="settings_sucompat">Senoji su suderinamumas</string>
-    <string name="settings_sucompat_summary">Įgalinti seną su suderinamumą (kai su neveikia)</string>
     <string name="settings_use_system_color_theme">Sistemos spalvų tema</string>
     <string name="settings_use_system_color_theme_summary">Naudoti sistemos sukurtą spalvų temą pagal dabartinę užsklandą</string>
     <string name="su_hide_system_apps">Slėpti sistemos programas</string>

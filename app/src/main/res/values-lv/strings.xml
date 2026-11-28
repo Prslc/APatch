@@ -207,8 +207,6 @@
     <string name="settings_night_mode_follow_sys">Sekot sistēmas tumšajai tēmai</string>
     <string name="settings_night_mode_follow_sys_summary">Automātiski pārslēgties uz tumšo tēmu atbilstoši sistēmas iestatījumiem</string>
     <string name="settings_night_theme_enabled">Iespējot tumšo tēmu</string>
-    <string name="settings_sucompat">Vecā su saderība</string>
-    <string name="settings_sucompat_summary">Iespējot veco su saderību (ja su nedarbojas)</string>
     <string name="settings_use_system_color_theme">Sistēmas krāsu tēma</string>
     <string name="settings_use_system_color_theme_summary">Izmantot sistēmas ģenerētu krāsu tēmu, pamatojoties uz pašreizējo fona attēlu</string>
     <string name="su_hide_system_apps">Slēpt sistēmas lietotnes</string>

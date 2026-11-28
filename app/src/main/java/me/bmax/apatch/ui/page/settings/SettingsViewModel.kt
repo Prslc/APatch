@@ -55,7 +55,6 @@ class SettingsViewModel(
 
         _uiState.update {
             it.copy(
-                sucompatEnabled = settingsRepo.getBoolean("sucompat_enabled", false),
                 selinuxHideEnabled = settingsRepo.getBoolean(SELINUX_HIDE_PREF, false),
                 enableWebDebugging = settingsRepo.getBoolean("enable_web_debugging", false),
                 checkUpdate = settingsRepo.getBoolean("check_update", true),
@@ -113,25 +112,6 @@ class SettingsViewModel(
             val success = settingsRepo.setGlobalNamespaceEnabled(enabled)
             if (success) {
                 _uiState.update { it.copy(isGlobalNamespaceEnabled = enabled) }
-            }
-        }
-    }
-
-    fun toggleSucompat(enabled: Boolean) {
-        viewModelScope.launch(Dispatchers.IO) {
-            val result = if (enabled) {
-                // Enable: create marker file and register hooks via supercall
-                rootShellForResult("touch ${APApplication.SUCOMPAT_FILE}")
-                Natives.controlFeature("sucompat_extra", true)
-            } else {
-                // Disable: remove marker file and unregister hooks via supercall
-                rootShellForResult("rm -f ${APApplication.SUCOMPAT_FILE}")
-                Natives.controlFeature("sucompat_extra", false)
-            }
-            Log.d("SucompatToggle", "sucompat_extra ${if (enabled) "enable" else "disable"} result: $result")
-            if (result == 0L) {
-                settingsRepo.setBoolean("sucompat_enabled", enabled)
-                _uiState.update { it.copy(sucompatEnabled = enabled) }
             }
         }
     }

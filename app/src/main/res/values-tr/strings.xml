@@ -218,8 +218,6 @@
     <string name="search">Ara</string>
     <string name="search_apps">Uygulamaları ara</string>
     <string name="search_modules">Modülleri ara</string>
-    <string name="settings_sucompat">Eski su uyumluluğu</string>
-    <string name="settings_sucompat_summary">Enable path_probe hooks for legacy su compatibility</string>
     <string name="warning_of_meta_module_summary">Bu modül /system\'i bağlamak istiyor, meta modül bunu halledecek. Aksi takdirde çalışmayabilir.</string>
     <string name="warning_of_meta_module_title">Meta modül gerektirir</string>
     <string name="settings_jailbreak_mode">Jailbreak modu</string>

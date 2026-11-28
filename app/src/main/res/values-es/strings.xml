@@ -216,8 +216,6 @@
     <string name="search">Buscar</string>
     <string name="search_apps">Buscar aplicaciones</string>
     <string name="search_modules">Buscar módulos</string>
-    <string name="settings_sucompat">Compatibilidad su heredada</string>
-    <string name="settings_sucompat_summary">Activar compatibilidad su heredada (para cuando su no funciona)</string>
     <string name="warning_of_meta_module_summary">Este módulo quiere montar /system; el módulo meta lo gestionará. De lo contrario, podría no funcionar.</string>
     <string name="warning_of_meta_module_title">Requiere el módulo Meta</string>
     <string name="settings_jailbreak_mode">Modo jailbreak</string>

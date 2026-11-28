@@ -216,8 +216,6 @@
     <string name="search">Cari</string>
     <string name="search_apps">Cari Aplikasi</string>
     <string name="search_modules">Cari modul</string>
-    <string name="settings_sucompat">Kompatibilitas su lama</string>
-    <string name="settings_sucompat_summary">Aktifkan kompatibilitas su lama (untuk saat su tidak berfungsi)</string>
     <string name="warning_of_meta_module_summary">Modul ini ingin me-mount /system, modul meta akan menanganinya. Jika tidak, modul mungkin tidak berfungsi.</string>
     <string name="warning_of_meta_module_title">Memerlukan modul meta</string>
     <string name="settings_jailbreak_mode">Mode jailbreak</string>

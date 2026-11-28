@@ -1,7 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="settings_sucompat">توافق su القديم</string>
-    <string name="settings_sucompat_summary">فعّل توافق su القديم (لما su ما يشتغل)</string>
     <string name="settings_jailbreak_mode">وضع كسر الحماية</string>
     <string name="settings_jailbreak_mode_summary">حمّل وحدة KernelPatch على نواة أصلية. ما في تثبيت بهالوضع.</string>
     <string name="settings_jailbreak_soft_reboot">إعادة تشغيل ناعمة</string>

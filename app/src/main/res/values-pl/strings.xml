@@ -216,8 +216,6 @@
     <string name="search">Szukaj</string>
     <string name="search_apps">Szukaj aplikacji</string>
     <string name="search_modules">Szukaj modułów</string>
-    <string name="settings_sucompat">Zgodność ze starym su</string>
-    <string name="settings_sucompat_summary">Enable path_probe hooks for legacy su compatibility</string>
     <string name="warning_of_meta_module_summary">Ten moduł chce zamontować /system, metamoduł zajmie się tym. W przeciwnym razie może nie działać.</string>
     <string name="warning_of_meta_module_title">Wymaga meta modułu</string>
     <string name="settings_jailbreak_mode">Tryb jailbreak</string>

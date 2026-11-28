@@ -216,8 +216,6 @@
     <string name="search">Haku</string>
     <string name="search_apps">Hae sovelluksia</string>
     <string name="search_modules">Hae moduuleja</string>
-    <string name="settings_sucompat">Vanha su-yhteensopivuus</string>
-    <string name="settings_sucompat_summary">Ota käyttöön vanha su-yhteensopivuus (kun su ei toimi)</string>
     <string name="warning_of_meta_module_summary">Tämä moduuli haluaa liittää /system-kansion, metamoduuli hoitaa sen. Muuten se ei ehkä toimi.</string>
     <string name="warning_of_meta_module_title">Vaatii metamoduulin</string>
     <string name="settings_jailbreak_mode">Jailbreak-tila</string>

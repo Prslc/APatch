@@ -216,8 +216,6 @@
     <string name="search">جستجو</string>
     <string name="search_apps">جستجوی برنامه‌ها</string>
     <string name="search_modules">جستجوی ماژول‌ها</string>
-    <string name="settings_sucompat">سازگاری su قدیمی</string>
-    <string name="settings_sucompat_summary">فعال‌سازی سازگاری قدیمی su (برای زمانی که su کار نمی‌کند)</string>
     <string name="warning_of_meta_module_summary">این ماژول می‌خواهد /system را mount کند؛ متا ماژول این کار را انجام می‌دهد. در غیر این صورت ممکن است کار نکند.</string>
     <string name="warning_of_meta_module_title">نیاز به متا ماژول</string>
     <string name="settings_jailbreak_mode">حالت جیلبریک</string>

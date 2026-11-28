@@ -216,8 +216,6 @@
     <string name="search">தேடு</string>
     <string name="search_apps">பயன்பாடுகளைத் தேடு</string>
     <string name="search_modules">தொகுதிகளைத் தேடு</string>
-    <string name="settings_sucompat">பழைய su இணக்கத்தன்மை</string>
-    <string name="settings_sucompat_summary">பழைய su இணக்கத்தை இயக்கு (su வேலை செய்யாதபோது)</string>
     <string name="warning_of_meta_module_summary">இந்த தொகுதி /system ஐ மவுண்ட் செய்ய விரும்புகிறது, மெட்டா தொகுதி அதை கவனித்துக் கொள்ளும். இல்லையெனில், அது வேலை செய்யாமல் போகலாம்.</string>
     <string name="warning_of_meta_module_title">மெட்டா தொகுதி தேவை</string>
     <string name="settings_jailbreak_mode">ஜெயில்பிரேக் முறை</string>

@@ -216,8 +216,6 @@
     <string name="search">සොයන්න</string>
     <string name="search_apps">යෙදුම් සොයන්න</string>
     <string name="search_modules">මොඩියුල සොයන්න</string>
-    <string name="settings_sucompat">පැරණි su අනුකූලතාව</string>
-    <string name="settings_sucompat_summary">පැරණි su අනුකූලතාව සක්‍රීය කරන්න (su වැඩ නොකරන විට)</string>
     <string name="warning_of_meta_module_summary">මෙම module එකට /system mount කිරීමට අවශ්‍යයි; metamodule එය භාර ගනී. එසේ නොවුවහොත් එය ක්‍රියා නොකරනු ඇත.</string>
     <string name="warning_of_meta_module_title">Meta module එකක් අවශ්‍යයි</string>
     <string name="settings_jailbreak_mode">ජේල්බ්රේක් මාදිලිය</string>

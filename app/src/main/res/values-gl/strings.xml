@@ -202,8 +202,6 @@
     <string name="settings_night_mode_follow_sys">Seguir o tema escuro do sistema</string>
     <string name="settings_night_mode_follow_sys_summary">Cambiar automaticamente ao tema escuro segundo a configuración do sistema</string>
     <string name="settings_night_theme_enabled">Activar o tema escuro</string>
-    <string name="settings_sucompat">Compatibilidade co su legado</string>
-    <string name="settings_sucompat_summary">Activar a compatibilidade su (para cando su non funciona)</string>
     <string name="settings_use_system_color_theme">Tema de cor do sistema</string>
     <string name="settings_use_system_color_theme_summary">Usar un tema de cor xerado polo sistema a partir do fondo de pantalla actual</string>
     <string name="su_hide_system_apps">Ocultar as aplicacións do sistema</string>

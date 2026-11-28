@@ -218,8 +218,6 @@
     <string name="search">Пошук</string>
     <string name="search_apps">Пошук застосунків</string>
     <string name="search_modules">Пошук модулів</string>
-    <string name="settings_sucompat">Сумісність зі старим su</string>
-    <string name="settings_sucompat_summary">Увімкнути сумісність зі старим su (якщо su не працює)</string>
     <string name="warning_of_meta_module_summary">Цей модуль хоче змонтувати /system, метамодуль це зробить. Інакше він може не працювати.</string>
     <string name="warning_of_meta_module_title">Потрібен метамодуль</string>
     <string name="settings_jailbreak_mode">Режим джейлбрейка</string>

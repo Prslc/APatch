@@ -218,8 +218,6 @@
     <string name="search">بحث</string>
     <string name="search_apps">بحث التطبيقات</string>
     <string name="search_modules">بحث الوحدات</string>
-    <string name="settings_sucompat">توافق su القديم</string>
-    <string name="settings_sucompat_summary">تفعيل توافق su القديم (لحالات عدم عمل su)</string>
     <string name="warning_of_meta_module_summary">تريد هذه الوحدة تركيب /system، وسيتولى metamodule ذلك. وإلا فقد لا تعمل.</string>
     <string name="warning_of_meta_module_title">يتطلب وحدة Meta</string>
     <string name="settings_jailbreak_mode">وضع كسر الحماية</string>

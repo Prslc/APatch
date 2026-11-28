@@ -218,8 +218,6 @@
     <string name="search">検索</string>
     <string name="search_apps">アプリを検索</string>
     <string name="search_modules">モジュールを検索</string>
-    <string name="settings_sucompat">レガシー su 互換性</string>
-    <string name="settings_sucompat_summary">レガシーsu互換性を有効にする（suが機能しない場合）</string>
     <string name="warning_of_meta_module_summary">このモジュールは /system をマウントしようとします。メタモジュールがそれを処理します。そうしないと、動作しない可能性があります。</string>
     <string name="warning_of_meta_module_title">Meta モジュールが必要</string>
     <string name="settings_jailbreak_mode">ジェイルブレイクモード</string>

@@ -216,8 +216,6 @@
     <string name="search">Поиск</string>
     <string name="search_apps">Поиск приложений</string>
     <string name="search_modules">Поиск модулей</string>
-    <string name="settings_sucompat">Совместимость со старым su</string>
-    <string name="settings_sucompat_summary">Включить совместимость со старым su (если su не работает)</string>
     <string name="warning_of_meta_module_summary">Этот модуль хочет смонтировать /system, метамодуль обработает это. В противном случае он может не работать.</string>
     <string name="warning_of_meta_module_title">Требуется метамодуль</string>
     <string name="settings_jailbreak_mode">Режим джейлбрейка</string>

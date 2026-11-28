@@ -210,8 +210,6 @@
     <string name="settings_night_mode_follow_sys">Segueix el tema fosc del sistema</string>
     <string name="settings_night_mode_follow_sys_summary">Canvia automàticament al tema fosc segons la configuració del sistema</string>
     <string name="settings_night_theme_enabled">Activa el tema fosc</string>
-    <string name="settings_sucompat">Compatibilitat su heretada</string>
-    <string name="settings_sucompat_summary">Activa la compatibilitat su llegada (per quan su no funciona)</string>
     <string name="settings_use_system_color_theme">Tema de color del sistema</string>
     <string name="settings_use_system_color_theme_summary">Utilitza un tema de color generat pel sistema a partir del fons de pantalla actual</string>
     <string name="su_pkg_excluded_setting_summary">"Activar aquesta opció permetrà a APatch restaurar qualsevol fitxer modificat pels mòduls d\'aquesta aplicació."</string>

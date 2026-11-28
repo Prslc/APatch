@@ -218,8 +218,6 @@
     <string name="search">Pretraži</string>
     <string name="search_apps">Pretraži aplikacije</string>
     <string name="search_modules">Pretraži module</string>
-    <string name="settings_sucompat">Starija su kompatibilnost</string>
-    <string name="settings_sucompat_summary">Omogući stariju su kompatibilnost (kada su ne radi)</string>
     <string name="warning_of_meta_module_summary">Ovaj modul želi montirati /system, metamodul će to riješiti. Inače, možda neće raditi.</string>
     <string name="warning_of_meta_module_title">Potreban Meta modul</string>
     <string name="settings_jailbreak_mode">Način jailbreak</string>

@@ -216,8 +216,6 @@
     <string name="search">Αναζήτηση</string>
     <string name="search_apps">Αναζήτηση εφαρμογών</string>
     <string name="search_modules">Αναζήτηση ενοτήτων</string>
-    <string name="settings_sucompat">Συμβατότητα παλαιού su</string>
-    <string name="settings_sucompat_summary">Ενεργοποίηση συμβατότητας su (για όταν το su δεν λειτουργεί)</string>
     <string name="warning_of_meta_module_summary">Αυτή η ενότητα θέλει να προσαρτήσει το /system, το meta module θα το διαχειριστεί. Διαφορετικά, μπορεί να μην λειτουργήσει.</string>
     <string name="warning_of_meta_module_title">Απαιτείται Meta module</string>
     <string name="settings_jailbreak_mode">Λειτουργία jailbreak</string>

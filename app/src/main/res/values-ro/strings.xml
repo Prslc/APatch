@@ -220,8 +220,6 @@
     <string name="search">Caută</string>
     <string name="search_apps">Caută aplicații</string>
     <string name="search_modules">Caută module</string>
-    <string name="settings_sucompat">Compatibilitate cu su veche</string>
-    <string name="settings_sucompat_summary">Activați compatibilitatea su veche (pentru când su nu funcționează)</string>
     <string name="warning_of_meta_module_summary">Acest modul dorește să monteze /system, metamodulul se va ocupa de asta. În caz contrar, s-ar putea să nu funcționeze.</string>
     <string name="warning_of_meta_module_title">Necesită metamodul</string>
     <string name="settings_jailbreak_mode">Mod jailbreak</string>

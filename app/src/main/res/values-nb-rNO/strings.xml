@@ -212,8 +212,6 @@
     <string name="setting_reset_su_new_path">Ny fullstendig sti</string>
     <string name="setting_reset_su_path">Tilbakestill su-sti</string>
     <string name="settings_night_mode_follow_sys_summary">Bytt automatisk til mørkt tema basert på systeminnstillingene</string>
-    <string name="settings_sucompat">Eldre su-kompatibilitet</string>
-    <string name="settings_sucompat_summary">Aktiver gammel su-kompatibilitet (når su ikke fungerer)</string>
     <string name="settings_use_system_color_theme">Systemfargetema</string>
     <string name="settings_use_system_color_theme_summary">Bruk et fargetema generert av systemet basert på gjeldende bakgrunnsbilde</string>
     <string name="teal_theme">Blågrønn</string>

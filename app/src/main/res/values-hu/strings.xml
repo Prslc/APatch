@@ -212,8 +212,6 @@
     <string name="settings_night_mode_follow_sys">Kövesd a rendszer sötét témáját</string>
     <string name="settings_night_mode_follow_sys_summary">Automatikus váltás sötét témára a rendszerbeállítások alapján</string>
     <string name="settings_night_theme_enabled">Sötét téma engedélyezése</string>
-    <string name="settings_sucompat">Örökölt su-kompatibilitás</string>
-    <string name="settings_sucompat_summary">Régi su-kompatibilitás engedélyezése (ha a su nem működik)</string>
     <string name="settings_use_system_color_theme">Rendszer színtéma</string>
     <string name="settings_use_system_color_theme_summary">A rendszer által az aktuális háttérkép alapján generált színtéma használata</string>
     <string name="teal_theme">Kékeszöld</string>
