@@ -1,13 +1,9 @@
 package me.bmax.apatch.ui.page.home
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -55,11 +51,7 @@ private val managerVersion: Pair<String, Long> by lazy { getManagerVersion() }
 fun KStatusCard(
     kpState: APApplication.State,
     apState: APApplication.State,
-    apmCount: Int,
-    kpmCount: Int,
     isPermissive: Boolean,
-    onApmClick: () -> Unit,
-    onKpmClick: () -> Unit,
     isJailbreak: Boolean,
     onJailbreakClick: () -> Unit,
 ) {
@@ -92,166 +84,92 @@ fun KStatusCard(
     }
 
     Column {
-        Row(
+        Card(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(IntrinsicSize.Min),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
+                .height(140.dp),
+            colors = CardDefaults.defaultColors(
+                color = when {
+                    cardState.buttonAction == KPatchAction.UPDATE -> colorScheme.errorContainer
+                    cardState.buttonAction == KPatchAction.UNKNOWN_STATE -> colorScheme.surfaceVariant
+                    isDynamicColor -> colorScheme.secondaryContainer
+                    isInDarkTheme(0) -> Color(0xFF1A3825)
+                    else -> Color(0xFFDFFAE4)
+                }
+            ),
+            onClick = {
+                if (isJailbreak) {
+                    softRebootDialog.show()
+                } else {
+                    onMainCardClick()
+                }
+            },
+            pressFeedbackType = PressFeedbackType.Tilt
         ) {
-            Card(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxHeight(),
-                colors = CardDefaults.defaultColors(
-                    color = when {
-                        cardState.buttonAction == KPatchAction.UPDATE -> colorScheme.errorContainer
-                        cardState.buttonAction == KPatchAction.UNKNOWN_STATE -> colorScheme.surfaceVariant
-                        isDynamicColor -> colorScheme.secondaryContainer
-                        isInDarkTheme(0) -> Color(0xFF1A3825)
-                        else -> Color(0xFFDFFAE4)
-                    }
-                ),
-                onClick = {
+            Box(modifier = Modifier.fillMaxSize()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .offset(50.dp, 30.dp),
+                    contentAlignment = Alignment.BottomEnd
+                ) {
+                    Icon(
+                        modifier = Modifier.size(170.dp),
+                        imageVector = when {
+                            isJailbreak -> Icons.Rounded.LockOpen
+                            cardState.buttonAction == KPatchAction.UPDATE -> Icons.Rounded.ErrorOutline
+                            cardState.buttonAction == KPatchAction.UNKNOWN_STATE -> Icons.AutoMirrored.Outlined.HelpOutline
+                            else -> Icons.Rounded.CheckCircleOutline
+                        },
+                        tint = when {
+                            cardState.buttonAction == KPatchAction.UPDATE -> colorScheme.error.copy(alpha = 0.6f)
+                            cardState.buttonAction == KPatchAction.UNKNOWN_STATE -> colorScheme.onSurfaceVariantSummary.copy(alpha = 0.4f)
+                            isDynamicColor -> colorScheme.primary.copy(alpha = 0.8f)
+                            else -> Color(0xFF36D167)
+                        },
+                        contentDescription = null
+                    )
+                }
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(all = 16.dp)
+                ) {
+                    Text(
+                        text = if (isJailbreak) stringResource(R.string.settings_jailbreak_mode)
+                        else stringResource(cardState.title),
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = colorScheme.onSurface
+                    )
+
+                    Spacer(Modifier.height(2.dp))
                     if (isJailbreak) {
-                        softRebootDialog.show()
-                    } else {
-                        onMainCardClick()
-                    }
-                },
-                pressFeedbackType = PressFeedbackType.Tilt
-            ) {
-                Box(modifier = Modifier.fillMaxSize()) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .offset(38.dp, 45.dp),
-                        contentAlignment = Alignment.BottomEnd
-                    ) {
-                        Icon(
-                            modifier = Modifier.size(170.dp),
-                            imageVector = when {
-                                isJailbreak -> Icons.Rounded.LockOpen
-                                cardState.buttonAction == KPatchAction.UPDATE -> Icons.Rounded.ErrorOutline
-                                cardState.buttonAction == KPatchAction.UNKNOWN_STATE -> Icons.AutoMirrored.Outlined.HelpOutline
-                                else -> Icons.Rounded.CheckCircleOutline
-                            },
-                            tint = when {
-                                cardState.buttonAction == KPatchAction.UPDATE -> colorScheme.error.copy(alpha = 0.6f)
-                                cardState.buttonAction == KPatchAction.UNKNOWN_STATE -> colorScheme.onSurfaceVariantSummary.copy(alpha = 0.4f)
-                                isDynamicColor -> colorScheme.primary.copy(alpha = 0.8f)
-                                else -> Color(0xFF36D167)
-                            },
-                            contentDescription = null
-                        )
-                    }
-                    Column(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(all = 16.dp)
-                    ) {
-
                         Text(
-                            text = if (isJailbreak) stringResource(R.string.settings_jailbreak_mode)
-                            else stringResource(cardState.title),
-                            fontSize = 20.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = colorScheme.onSurface
+                            modifier = Modifier.fillMaxWidth(),
+                            text = stringResource(R.string.settings_jailbreak_mode_summary),
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
                         )
-
-                        Spacer(Modifier.height(2.dp))
-                        if (isJailbreak) {
+                    } else {
+                        cardState.versionInfo?.let {
                             Text(
                                 modifier = Modifier.fillMaxWidth(),
-                                text = stringResource(R.string.settings_jailbreak_mode_summary),
+                                text = cardState.badge?.let { badge -> "$it - $badge" } ?: it,
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.Medium,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis
                             )
-                        } else {
-                            cardState.versionInfo?.let {
-                                Text(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    text = cardState.badge?.let { badge -> "$it - $badge" } ?: it,
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.Medium,
-                                )
-                            }
-                            cardState.subtitle?.let {
-                                Text(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    text = it,
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.Medium,
-                                )
-                            }
                         }
-                    }
-                }
-            }
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxHeight()
-            ) {
-                Card(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f),
-                    insideMargin = PaddingValues(16.dp),
-                    onClick = onApmClick,
-                    showIndication = true,
-                    pressFeedbackType = PressFeedbackType.Tilt
-                ) {
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalAlignment = Alignment.Start
-                    ) {
-                        Text(
-                            modifier = Modifier.fillMaxWidth(),
-                            text = stringResource(R.string.apm),
-                            fontWeight = FontWeight.Medium,
-                            fontSize = 15.sp,
-                            color = colorScheme.onSurfaceVariantSummary,
-                        )
-                        Text(
-                            modifier = Modifier.fillMaxWidth(),
-                            text = apmCount.toString(),
-                            fontSize = 26.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = colorScheme.onSurface,
-                        )
-                    }
-                }
-                Spacer(Modifier.height(12.dp))
-                Card(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f),
-                    insideMargin = PaddingValues(16.dp),
-                    onClick = onKpmClick,
-                    showIndication = true,
-                    pressFeedbackType = PressFeedbackType.Tilt
-                ) {
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalAlignment = Alignment.Start
-                    ) {
-                        Text(
-                            modifier = Modifier.fillMaxWidth(),
-                            text = stringResource(R.string.kpm),
-                            fontWeight = FontWeight.Medium,
-                            fontSize = 15.sp,
-                            color = colorScheme.onSurfaceVariantSummary,
-                        )
-                        Text(
-                            modifier = Modifier.fillMaxWidth(),
-                            text = kpmCount.toString(),
-                            fontSize = 26.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = colorScheme.onSurface,
-                        )
+                        cardState.subtitle?.let {
+                            Text(
+                                modifier = Modifier.fillMaxWidth(),
+                                text = it,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Medium,
+                            )
+                        }
                     }
                 }
             }
