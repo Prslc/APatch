@@ -2,11 +2,14 @@ package me.bmax.apatch.ui.page.home
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -24,8 +27,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import me.bmax.apatch.APApplication
 import me.bmax.apatch.R
 import me.bmax.apatch.ui.component.dialog.rememberJailbreakSoftRebootDialog
@@ -77,42 +80,44 @@ internal fun KStatusCardMaterial(
     val containerColor = when {
         cardState.buttonAction == KPatchAction.UPDATE -> MaterialTheme.colorScheme.errorContainer
         cardState.buttonAction == KPatchAction.UNKNOWN_STATE -> MaterialTheme.colorScheme.surfaceVariant
-        else -> MaterialTheme.colorScheme.primary
+        else -> MaterialTheme.colorScheme.secondaryContainer
     }
     val contentColor = when {
         cardState.buttonAction == KPatchAction.UPDATE -> MaterialTheme.colorScheme.onErrorContainer
         cardState.buttonAction == KPatchAction.UNKNOWN_STATE -> MaterialTheme.colorScheme.onSurfaceVariant
-        else -> MaterialTheme.colorScheme.onPrimary
+        else -> MaterialTheme.colorScheme.onSecondaryContainer
     }
 
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = {
+            .height(140.dp)
+            .clickable {
                 if (isJailbreak) {
                     softRebootDialog.show()
                 } else {
                     onMainCardClick()
                 }
-            }),
-        shape = RoundedCornerShape(16.dp),
+            },
+        shape = RoundedCornerShape(24.dp),
         color = containerColor,
         contentColor = contentColor
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(20.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
+        Box(modifier = Modifier.fillMaxSize()) {
             Icon(
                 imageVector = if (isJailbreak) Icons.Rounded.LockOpen else cardState.icon,
                 contentDescription = cardState.iconDesc,
-                modifier = Modifier.size(24.dp),
-                tint = contentColor
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .offset(x = 24.dp, y = 24.dp)
+                    .size(150.dp),
+                tint = contentColor.copy(alpha = 0.15f)
             )
-            Spacer(Modifier.width(16.dp))
-            Column(Modifier.weight(1f)) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(20.dp)
+            ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -120,21 +125,21 @@ internal fun KStatusCardMaterial(
                     Text(
                         text = if (isJailbreak) stringResource(R.string.settings_jailbreak_mode)
                         else stringResource(cardState.title),
-                        style = MaterialTheme.typography.titleMedium,
+                        fontSize = 20.sp,
                         fontWeight = FontWeight.SemiBold
                     )
                     if (!isJailbreak) {
                         cardState.badge?.let {
                             LabelText(
                                 label = it,
-                                containerColor = MaterialTheme.colorScheme.primaryContainer,
-                                contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                                containerColor = contentColor.copy(alpha = 0.12f),
+                                contentColor = contentColor
                             )
                         }
                     }
                 }
+                Spacer(Modifier.height(4.dp))
                 if (isJailbreak) {
-                    Spacer(Modifier.height(4.dp))
                     Text(
                         text = stringResource(R.string.settings_jailbreak_mode_summary),
                         style = MaterialTheme.typography.bodyMedium,
@@ -142,32 +147,20 @@ internal fun KStatusCardMaterial(
                     )
                 } else {
                     cardState.versionInfo?.let {
-                        Spacer(Modifier.height(4.dp))
                         Text(
                             text = it,
                             style = MaterialTheme.typography.bodyMedium,
-                            color = contentColor.copy(alpha = 0.8f),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            color = contentColor.copy(alpha = 0.8f)
                         )
+                        Spacer(Modifier.height(2.dp))
                     }
                     cardState.subtitle?.let {
-                        Spacer(Modifier.height(4.dp))
                         Text(
                             text = it,
                             style = MaterialTheme.typography.bodyMedium,
                             color = contentColor.copy(alpha = 0.8f)
                         )
                     }
-                }
-            }
-            if (!isJailbreak && cardState.buttonAction != KPatchAction.NONE) {
-                Spacer(Modifier.width(12.dp))
-                FilledTonalButton(
-                    enabled = cardState.isButtonEnabled,
-                    onClick = onMainCardClick
-                ) {
-                    Text(stringResource(cardState.buttonText))
                 }
             }
         }
