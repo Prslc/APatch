@@ -43,8 +43,6 @@ import me.bmax.apatch.APApplication
 import me.bmax.apatch.R
 import me.bmax.apatch.util.RebootMode
 import me.bmax.apatch.apApp
-import me.bmax.apatch.ui.component.bottombar.BottomBarDestination
-import me.bmax.apatch.ui.component.bottombar.rememberAvailablePages
 import me.bmax.apatch.ui.component.WarningCard
 import me.bmax.apatch.ui.component.dialog.rememberConfirmDialog
 import me.bmax.apatch.ui.component.dialog.rememberRebootAction
@@ -89,7 +87,6 @@ fun HomeScreenMiuix(
 
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
-    val availablePages = rememberAvailablePages()
     val checkUpdate = rememberCheckUpdate()
 
     LaunchedEffect(isCurrentPage, checkUpdate) {
@@ -137,18 +134,8 @@ fun HomeScreenMiuix(
                     KStatusCard(
                         kpState = uiState.kpState,
                         apState = uiState.apState,
-                        apmCount = uiState.apmCount,
-                        kpmCount = uiState.kpmCount,
                         isPermissive = isPermissive,
                         isJailbreak = uiState.isJailbreak,
-                        onApmClick = {
-                            val index = availablePages.indexOf(BottomBarDestination.AModule)
-                            if (index != -1) navigator.switchToTab(index)
-                        },
-                        onKpmClick = {
-                            val index = availablePages.indexOf(BottomBarDestination.KModule)
-                            if (index != -1) navigator.switchToTab(index)
-                        },
                         onJailbreakClick = {
                             scope.launch {
                                 val success = installJailbreak()
