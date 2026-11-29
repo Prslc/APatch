@@ -233,9 +233,11 @@ registerDownloadTask(
 
 // Jailbreak mode: download KernelPatch ko for every supported kernel KMI and
 // package them into the APK assets so the app can load the matching one.
+// Keep this list in sync with the ko files the pinned KernelPatch release
+// actually ships: 0.13.8 stops at android16-6.12, 0.13.9 adds android17-6.18.
 val jailbreakKmis = listOf(
     "android12-5.10", "android13-5.10", "android13-5.15",
-    "android14-5.15", "android14-6.1", "android15-6.6", "android16-6.12", "android17-6.18",
+    "android14-5.15", "android14-6.1", "android15-6.6", "android16-6.12",
 )
 
 tasks.register("downloadJailbreakKo") {
