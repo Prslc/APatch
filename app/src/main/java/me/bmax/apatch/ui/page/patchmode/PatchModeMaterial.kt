@@ -31,7 +31,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -39,9 +38,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.dropUnlessResumed
-import androidx.lifecycle.viewmodel.compose.viewModel
 import me.bmax.apatch.R
 import me.bmax.apatch.ui.component.material.BaseWidget
 import me.bmax.apatch.ui.component.material.SegmentedColumn
@@ -57,9 +54,12 @@ import me.bmax.apatch.ui.theme.withBackdrop
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun PatchModeMaterial(viewModel: PatchModeViewModel = viewModel()) {
+internal fun PatchModeMaterial(
+    viewModel: PatchModeViewModel,
+    state: PatchModeUiState,
+    onOpenOtaUrl: () -> Unit,
+) {
     val navigator = LocalNavigator.current
-    val state by viewModel.uiState.collectAsStateWithLifecycle()
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val backdrop = rememberMaterial3BlurBackdrop(LocalEnableBlur.current)
 
@@ -188,6 +188,7 @@ fun PatchModeMaterial(viewModel: PatchModeViewModel = viewModel()) {
                 val radioOptions = remember(state.rootAvailable, state.isAbDevice) {
                     buildList {
                         add(InstallMethod.SelectFile())
+                        add(InstallMethod.ExtractOtaUrl)
                         if (state.rootAvailable) {
                             add(InstallMethod.DirectInstall)
                             if (state.isAbDevice) add(InstallMethod.DirectInstallToInactiveSlot)
@@ -203,6 +204,7 @@ fun PatchModeMaterial(viewModel: PatchModeViewModel = viewModel()) {
                                 title = stringResource(id = option.label),
                                 description = when (option) {
                                     is InstallMethod.SelectFile -> stringResource(R.string.mode_install_method_select_file_summary)
+                                    is InstallMethod.ExtractOtaUrl -> stringResource(R.string.mode_install_method_ota_url_summary)
                                     is InstallMethod.DirectInstall -> stringResource(R.string.mode_install_method_direct_install_summary)
                                     is InstallMethod.DirectInstallToInactiveSlot -> stringResource(R.string.mode_install_method_inactive_slot_summary)
                                 },
@@ -234,6 +236,8 @@ fun PatchModeMaterial(viewModel: PatchModeViewModel = viewModel()) {
                                 )
                             }
 
+                            is InstallMethod.ExtractOtaUrl -> onOpenOtaUrl()
+
                             is InstallMethod.DirectInstall -> {
                                 navigator.navigateToPatches(PatchMode.PATCH_AND_INSTALL)
                             }
@@ -247,10 +251,11 @@ fun PatchModeMaterial(viewModel: PatchModeViewModel = viewModel()) {
                     }
                 ) {
                     Text(
-                        text = if (state.selectedOption is InstallMethod.SelectFile)
-                            stringResource(R.string.action_select_file)
-                        else
-                            stringResource(R.string.action_start_install),
+                        text = when (state.selectedOption) {
+                            is InstallMethod.SelectFile -> stringResource(R.string.action_select_file)
+                            is InstallMethod.ExtractOtaUrl -> stringResource(R.string.action_enter_ota_url)
+                            else -> stringResource(R.string.action_start_install)
+                        },
                         fontWeight = FontWeight.Medium
                     )
                 }

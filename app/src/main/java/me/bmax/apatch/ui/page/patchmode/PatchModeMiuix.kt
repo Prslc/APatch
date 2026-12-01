@@ -15,10 +15,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.compose.runtime.getValue
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.dropUnlessResumed
-import androidx.lifecycle.viewmodel.compose.viewModel
 import me.bmax.apatch.R
 import me.bmax.apatch.ui.component.WarningCard
 import me.bmax.apatch.ui.component.dialog.rememberConfirmDialog
@@ -42,9 +39,12 @@ import top.yukonga.miuix.kmp.icon.extended.Back
 import top.yukonga.miuix.kmp.preference.CheckboxPreference
 
 @Composable
-fun PatchModeMiuix(viewModel: PatchModeViewModel = viewModel()) {
+internal fun PatchModeMiuix(
+    viewModel: PatchModeViewModel,
+    state: PatchModeUiState,
+    onOpenOtaUrl: () -> Unit,
+) {
     val navigator = LocalNavigator.current
-    val state by viewModel.uiState.collectAsStateWithLifecycle()
     val backdrop = rememberBlurBackdrop()
 
     val selectImageLauncher = rememberLauncherForActivityResult(
@@ -67,7 +67,6 @@ fun PatchModeMiuix(viewModel: PatchModeViewModel = viewModel()) {
         },
         onDismiss = null
     )
-
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         topBar = {
@@ -105,6 +104,7 @@ fun PatchModeMiuix(viewModel: PatchModeViewModel = viewModel()) {
             val radioOptions = remember(state.rootAvailable, state.isAbDevice) {
                 buildList {
                     add(InstallMethod.SelectFile())
+                    add(InstallMethod.ExtractOtaUrl)
                     if (state.rootAvailable) {
                         add(InstallMethod.DirectInstall)
                         if (state.isAbDevice) add(InstallMethod.DirectInstallToInactiveSlot)
@@ -119,6 +119,7 @@ fun PatchModeMiuix(viewModel: PatchModeViewModel = viewModel()) {
                             title = stringResource(id = option.label),
                             summary = when (option) {
                                 is InstallMethod.SelectFile -> stringResource(R.string.mode_install_method_select_file_summary)
+                                is InstallMethod.ExtractOtaUrl -> stringResource(R.string.mode_install_method_ota_url_summary)
                                 is InstallMethod.DirectInstall -> stringResource(R.string.mode_install_method_direct_install_summary)
                                 is InstallMethod.DirectInstallToInactiveSlot -> stringResource(R.string.mode_install_method_inactive_slot_summary)
                             },
@@ -132,10 +133,11 @@ fun PatchModeMiuix(viewModel: PatchModeViewModel = viewModel()) {
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(top = 24.dp),
-                    text = if (state.selectedOption is InstallMethod.SelectFile)
-                        stringResource(R.string.action_select_file)
-                    else
-                        stringResource(R.string.action_start_install),
+                    text = when (state.selectedOption) {
+                        is InstallMethod.SelectFile -> stringResource(R.string.action_select_file)
+                        is InstallMethod.ExtractOtaUrl -> stringResource(R.string.action_enter_ota_url)
+                        else -> stringResource(R.string.action_start_install)
+                    },
                     enabled = state.selectedOption != null,
                     colors = ButtonDefaults.textButtonColorsPrimary(),
                     onClick = {
@@ -147,6 +149,8 @@ fun PatchModeMiuix(viewModel: PatchModeViewModel = viewModel()) {
                                     }
                                 )
                             }
+
+                            is InstallMethod.ExtractOtaUrl -> onOpenOtaUrl()
 
                             is InstallMethod.DirectInstall -> {
                                 navigator.navigateToPatches(PatchMode.PATCH_AND_INSTALL)

@@ -5,7 +5,6 @@ import android.os.Build
 import android.os.Environment
 import android.system.Os
 import android.util.Log
-import com.topjohnwu.superuser.CallbackList
 import com.topjohnwu.superuser.Shell
 import com.topjohnwu.superuser.ShellUtils
 import com.topjohnwu.superuser.io.SuFile
@@ -25,12 +24,12 @@ import me.bmax.apatch.util.copyAndCloseOut
 import me.bmax.apatch.util.dataDir
 import me.bmax.apatch.util.inputStream
 import me.bmax.apatch.util.shellForResult
+import me.bmax.apatch.util.streamShellOutput
 import me.bmax.apatch.util.writeTo
 import org.ini4j.Ini
-import java.io.BufferedReader
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
-import java.io.InputStreamReader
 import java.io.StringReader
 
 private const val TAG = "PatchEngine"
@@ -214,6 +213,129 @@ class PatchEngine(
         }
     }
 
+    suspend fun extractBootFromOta(
+        url: String,
+        partition: String,
+        proxy: String?,
+        insecure: Boolean,
+        onProgress: (Float?, String) -> Unit,
+        onProcessStarted: (Process) -> Unit,
+        isCancelled: () -> Boolean,
+    ): Boolean = withContext(Dispatchers.IO) {
+        val cleanUrl = url.trim()
+        val cleanPartition = partition.trim().ifEmpty { "boot" }
+        val targetBoot = patchDir.getChildFile("boot.img")
+        srcBoot = targetBoot
+        if (targetBoot.exists()) {
+            targetBoot.delete()
+        }
+
+        val cmd = mutableListOf(
+            File(patchDir, "kptools").absolutePath,
+            "dump-ota",
+            "-p",
+            cleanPartition,
+            "-o",
+            targetBoot.absolutePath,
+            "-t",
+            "15",
+        )
+        if (!proxy.isNullOrBlank()) {
+            cmd.add("-x")
+            cmd.add(proxy.trim())
+        }
+        if (insecure) {
+            cmd.add("-I")
+        }
+        cmd.add("--")
+        cmd.add(cleanUrl)
+
+        onLog("****************************")
+        onLog("Extracting '$cleanPartition' from OTA URL...")
+
+        val builder = ProcessBuilder(cmd).apply {
+            directory(patchDir)
+            redirectErrorStream(true)
+        }
+        val process = builder.start()
+        onProcessStarted(process)
+
+        val pctRegex = Regex("""\((\d+(?:\.\d+)?)%\)""")
+        val recentLines = ArrayDeque<String>(12)
+        var lastErrorLine: String? = null
+        var loggedDoneProgress = false
+
+        try {
+            process.inputStream.use { input ->
+                val seg = ByteArrayOutputStream()
+                val buf = ByteArray(1024)
+                var sawCr = false
+
+                fun flushSegment(fromCr: Boolean) {
+                    if (seg.size() == 0) return
+                    val line = seg.toString(Charsets.UTF_8.name()).trimEnd()
+                    seg.reset()
+                    if (line.isBlank()) return
+                    if (line.startsWith("[+] ")) {
+                        val text = line.removePrefix("[+] ").trim()
+                        val pct = pctRegex.find(text)?.groupValues?.getOrNull(1)?.toFloatOrNull()?.div(100f)
+                        onProgress(pct?.coerceIn(0f, 1f), text)
+                        if (!fromCr || (pct != null && pct >= 0.999f && !loggedDoneProgress)) {
+                            onLog(line)
+                            if (pct != null && pct >= 0.999f) loggedDoneProgress = true
+                        }
+                    } else {
+                        onLog(line)
+                        onProgress(null, line)
+                        if (line.startsWith("[E]") ||
+                            line.contains("error", ignoreCase = true) ||
+                            line.contains("invalid", ignoreCase = true) ||
+                            line.contains("failed", ignoreCase = true)
+                        ) {
+                            lastErrorLine = line
+                        }
+                        if (recentLines.size >= 10) recentLines.removeFirst()
+                        recentLines.addLast(line)
+                    }
+                }
+
+                while (true) {
+                    val read = input.read(buf)
+                    if (read < 0) break
+                    for (i in 0 until read) {
+                        when (val b = buf[i].toInt() and 0xFF) {
+                            '\r'.code -> {
+                                flushSegment(true)
+                                sawCr = true
+                            }
+                            '\n'.code -> {
+                                flushSegment(sawCr)
+                                sawCr = false
+                            }
+                            else -> {
+                                sawCr = false
+                                seg.write(b)
+                            }
+                        }
+                    }
+                }
+                flushSegment(sawCr)
+            }
+
+            val exitCode = process.waitFor()
+            val ok = !isCancelled() && exitCode == 0 && targetBoot.exists() && targetBoot.length() > 0L
+            if (!ok && !isCancelled()) {
+                val detail = lastErrorLine
+                    ?: recentLines.lastOrNull { it.isNotBlank() }
+                    ?: "kptools dump-ota failed (exit code $exitCode)"
+                onError(detail)
+            }
+            ok
+        } finally {
+            if (process.isAlive) process.destroy()
+        }
+    }
+
     suspend fun embedKPM(uri: Uri) = withContext(Dispatchers.IO) {
         val rand = (1..4).map { ('a'..'z').random() }.joinToString("")
         val kpmFileName = "${rand}.kpm"
@@ -282,19 +404,20 @@ class PatchEngine(
         Log.i(TAG, "starting unpatching...")
         // Fallback: migrate any ori.img leftover from older versions.
         migrateOriImage()
-        val logs = object : CallbackList<String>() {
-            override fun onAddElement(e: String?) {
-                if (e != null) onLog(e)
-            }
-        }
+        val logs = streamShellOutput(onLog)
 
+        val errors = mutableListOf<String>()
+        val stderr = streamShellOutput { line ->
+            errors.add(line)
+            onLog(line)
+        }
         val result = shell.newJob().add(
             "export ASH_STANDALONE=1", "cd $patchDir",
             "cp /data/adb/ap/ori.img new-boot.img",
             "./busybox sh ./boot_unpatch.sh $bootDev",
             "rm -f ${APApplication.APD_PATH}",
             "rm -rf ${APApplication.APATCH_FOLDER}"
-        ).to(logs, logs).exec()
+        ).to(logs, stderr).exec()
 
         if (result.isSuccess) {
             logs.add(" Unpatch successful")
@@ -302,7 +425,7 @@ class PatchEngine(
             APApplication.markNeedReboot()
         } else {
             logs.add(" Unpatched failed")
-            onError(result.err.joinToString("\n"))
+            onError(errors.joinToString("\n"))
         }
         logs.add("****************************")
     }
@@ -318,11 +441,7 @@ class PatchEngine(
         val rand = (1..4).map { ('a'..'z').random() }.joinToString("")
         val outFilename = "apatch_patched_${apVer}_${BuildConfig.buildKPV}_${rand}.img"
 
-        val logs = object : CallbackList<String>() {
-            override fun onAddElement(e: String?) {
-                if (e != null) onLog(e)
-            }
-        }
+        val logs = streamShellOutput(onLog)
         logs.add("****************************")
 
         var patchCommand = mutableListOf("./busybox sh boot_patch.sh \"$0\" \"$@\"")
@@ -383,17 +502,12 @@ class PatchEngine(
             builder.redirectErrorStream(true)
             val process = builder.start()
 
-            val readerThread = Thread {
-                BufferedReader(InputStreamReader(process.inputStream)).use { reader ->
-                    var line: String?
-                    while (reader.readLine().also { line = it } != null) {
-                        onLog(line!!)
-                    }
-                }
+            try {
+                process.inputStream.bufferedReader().useLines { lines -> lines.forEach(onLog) }
+                succ = process.waitFor() == 0
+            } finally {
+                if (process.isAlive) process.destroy()
             }
-            readerThread.start()
-            succ = process.waitFor() == 0
-            readerThread.join()
         }
 
         if (!succ) {
