@@ -8,6 +8,7 @@ enum class SettingDialogType {
     SEND_LOG,
     CLEAR_CACHE,
     SELINUX_HIDE_WARNING,
+    UNINSTALL,
 }
 
 @Immutable

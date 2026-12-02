@@ -107,7 +107,10 @@ class APApplication : Application(), SingletonImageLoader.Factory, Thread.Uncaug
 
         @Suppress("DEPRECATION")
         fun uninstallApatch() {
-            if (_apStateLiveData.value != State.ANDROIDPATCH_INSTALLED) return
+            val state = _apStateLiveData.value
+            if (state != State.ANDROIDPATCH_INSTALLED && state != State.ANDROIDPATCH_NEED_UPDATE) {
+                return
+            }
             _apStateLiveData.value = State.ANDROIDPATCH_UNINSTALLING
 
             thread {

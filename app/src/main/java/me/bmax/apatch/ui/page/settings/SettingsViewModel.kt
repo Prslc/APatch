@@ -23,8 +23,10 @@ import me.bmax.apatch.R
 import me.bmax.apatch.apApp
 import me.bmax.apatch.data.repository.SettingsRepository
 import me.bmax.apatch.data.repository.SettingsRepositoryImpl
+import me.bmax.apatch.ui.component.UninstallType
 import me.bmax.apatch.util.getKernelVersionCode
 import me.bmax.apatch.util.isGkiKernel
+import me.bmax.apatch.util.isJailbreakMode
 import me.bmax.apatch.util.rootShellForResult
 
 class SettingsViewModel(
@@ -169,6 +171,14 @@ class SettingsViewModel(
 
     fun dismissDialog() {
         _uiState.update { it.copy(currentDialog = SettingDialogType.NONE) }
+    }
+
+    suspend fun loadUninstallOptions(): List<UninstallType> = withContext(Dispatchers.IO) {
+        if (isJailbreakMode()) {
+            listOf(UninstallType.TEMPORARY)
+        } else {
+            UninstallType.entries.filter { it != UninstallType.NONE }
+        }
     }
 
     fun resetSuPath(newPath: String, onResult: (Boolean) -> Unit) {

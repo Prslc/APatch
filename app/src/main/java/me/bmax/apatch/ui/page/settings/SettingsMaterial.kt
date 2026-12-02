@@ -86,19 +86,12 @@ fun SettingScreenMaterial(
     val backdrop = if (isCurrentPage) rememberMaterial3BlurBackdrop(LocalEnableBlur.current) else null
 
     var showLanguageDialog by remember { mutableStateOf(false) }
-    var showUninstallDialog by remember { mutableStateOf(false) }
 
     if (showLanguageDialog) {
         LanguageDialogMaterial(
             current = uiState.currentLanguageIndex,
             onDismiss = { showLanguageDialog = false },
             viewModel = viewModel,
-        )
-    }
-
-    if (showUninstallDialog) {
-        UninstallDialogMaterial(
-            onDismiss = { showUninstallDialog = false },
         )
     }
 
@@ -255,7 +248,7 @@ fun SettingScreenMaterial(
                             title = stringResource(R.string.home_dialog_uninstall_title),
                             summary = stringResource(R.string.mode_uninstall_method_all_summary),
                             icon = Icons.Rounded.DeleteForever,
-                            onClick = { showUninstallDialog = true }
+                            onClick = { viewModel.showDialog(SettingDialogType.UNINSTALL) }
                         )
                     }
 
@@ -321,7 +314,7 @@ private fun LanguageDialogMaterial(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun UninstallDialogMaterial(onDismiss: () -> Unit) {
+internal fun UninstallDialogMaterial(options: List<UninstallType>, onDismiss: () -> Unit) {
     val navigator = LocalNavigator.current
     val runAction = { type: UninstallType ->
         onDismiss()
@@ -365,7 +358,7 @@ private fun UninstallDialogMaterial(onDismiss: () -> Unit) {
                         .fillMaxWidth()
                         .padding(horizontal = 12.dp)
                 ) {
-                    UninstallType.entries.filter { it != UninstallType.NONE }.forEach { type ->
+                    options.forEach { type ->
                         item {
                             BaseWidget(
                                 icon = type.icon,

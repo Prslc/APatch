@@ -20,8 +20,6 @@ import androidx.compose.material.icons.rounded.DeleteForever
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
@@ -33,7 +31,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import me.bmax.apatch.R
-import me.bmax.apatch.ui.component.miuix.UninstallDialog
 import me.bmax.apatch.ui.component.settingsitem.ArrowItemMiuix as ArrowItem
 import me.bmax.apatch.ui.component.settingsitem.DropdownItemMiuix as DropdownItem
 import me.bmax.apatch.ui.component.settingsitem.SwitchItemMiuix as SwitchItem
@@ -62,12 +59,6 @@ fun SettingScreenMiuix(
     val navigator = LocalNavigator.current
     val scrollBehavior = MiuixScrollBehavior()
     val backdrop = if (isCurrentPage) rememberBlurBackdrop() else null
-
-    val showUninstallDialog = remember { mutableStateOf(false) }
-    UninstallDialog(
-        show = showUninstallDialog.value,
-        onDismiss = { showUninstallDialog.value = false }
-    )
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -201,7 +192,7 @@ fun SettingScreenMiuix(
                         title = stringResource(R.string.home_dialog_uninstall_title),
                         summary = stringResource(R.string.mode_uninstall_method_all_summary),
                         icon = Icons.Rounded.DeleteForever,
-                        onClick = { showUninstallDialog.value = true }
+                        onClick = { viewModel.showDialog(SettingDialogType.UNINSTALL) }
                     )
 
                     // about

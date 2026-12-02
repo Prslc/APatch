@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
@@ -11,9 +12,11 @@ import androidx.compose.ui.res.stringResource
 import me.bmax.apatch.R
 import me.bmax.apatch.ui.LocalUiMode
 import me.bmax.apatch.ui.UiMode
+import me.bmax.apatch.ui.component.UninstallType
 import me.bmax.apatch.ui.component.dialog.ConfirmResult
 import me.bmax.apatch.ui.component.dialog.rememberConfirmDialog
 import me.bmax.apatch.ui.component.dialog.rememberLoadingDialog
+import me.bmax.apatch.ui.component.miuix.UninstallDialog
 import me.bmax.apatch.util.clearAppCache
 import me.bmax.apatch.util.formatSize
 
@@ -36,6 +39,26 @@ fun SettingsDialogOverlay(uiState: SettingsUiState, viewModel: SettingsViewModel
         SettingDialogType.SELINUX_HIDE_WARNING -> when (LocalUiMode.current) {
             UiMode.Miuix -> SelinuxHideWarningDialogMiuix(uiState, viewModel)
             UiMode.Material -> SelinuxHideWarningDialogMaterial(uiState, viewModel)
+        }
+
+        SettingDialogType.UNINSTALL -> {
+            val options by produceState<List<UninstallType>?>(null, viewModel) {
+                value = viewModel.loadUninstallOptions()
+            }
+            options?.let { availableOptions ->
+                when (LocalUiMode.current) {
+                    UiMode.Miuix -> UninstallDialog(
+                        show = true,
+                        options = availableOptions,
+                        onDismiss = viewModel::dismissDialog,
+                    )
+
+                    UiMode.Material -> UninstallDialogMaterial(
+                        options = availableOptions,
+                        onDismiss = viewModel::dismissDialog,
+                    )
+                }
+            }
         }
 
         SettingDialogType.NONE -> { /* None */ }
