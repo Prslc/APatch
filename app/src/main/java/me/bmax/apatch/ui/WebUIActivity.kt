@@ -48,7 +48,6 @@ import kotlinx.coroutines.CancellableContinuation
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import me.bmax.apatch.APApplication
-import me.bmax.apatch.data.AppRepository
 import me.bmax.apatch.ui.component.loadingindicator.LoadingIndicator
 import me.bmax.apatch.ui.theme.APatchAppTheme
 import me.bmax.apatch.ui.theme.readAppThemeSettings
@@ -164,9 +163,6 @@ class WebUIActivity : ComponentActivity() {
         }
 
         lifecycleScope.launch {
-            if (AppRepository.apps.value.isEmpty()) {
-                AppRepository.fetchAppList()
-            }
             setupWebView()
         }
 
