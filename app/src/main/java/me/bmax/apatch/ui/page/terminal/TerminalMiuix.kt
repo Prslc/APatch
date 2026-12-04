@@ -32,7 +32,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import me.bmax.apatch.R
 import me.bmax.apatch.ui.component.KeyEventBlocker
-import me.bmax.apatch.ui.navigation.MODULE_TYPE
 import me.bmax.apatch.ui.navigation.TERMINAL_TASK_TYPE
 import me.bmax.apatch.ui.theme.blurEffect
 import me.bmax.apatch.ui.theme.getAppBarColor
@@ -54,8 +53,6 @@ import java.util.Locale
 @Composable
 fun TerminalScreenMiuix(
     taskType: TERMINAL_TASK_TYPE,
-    targetId: String,
-    moduleType: MODULE_TYPE,
     onBack: () -> Unit,
     viewModel: TerminalViewModel = viewModel()
 ) {
@@ -67,21 +64,9 @@ fun TerminalScreenMiuix(
     val context = LocalContext.current
 
     LaunchedEffect(Unit) {
-        viewModel.executeTask(taskType, targetId, moduleType)
-    }
-
-    LaunchedEffect(Unit) {
         snapshotFlow { scrollState.maxValue }
             .distinctUntilChanged()
             .collect { scrollState.scrollTo(it) }
-    }
-
-    LaunchedEffect(state.isFinished, state.isSuccess) {
-        if (state.isFinished && state.isSuccess) {
-            if (taskType == TERMINAL_TASK_TYPE.ACTION) {
-                onBack()
-            }
-        }
     }
 
     Scaffold(

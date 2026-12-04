@@ -175,6 +175,9 @@ fun rootShellForResult(vararg cmds: String): Shell.Result {
     return getRootShell().newJob().add(*cmds).to(out, err).exec()
 }
 
+internal fun hasMetaModule(): Boolean =
+    SuFile.open("/data/adb/metamodule/module.prop").isFile
+
 /**
  * Lists installed system modules as JSON. Throws when the command fails so callers can
  * distinguish "no modules" from "could not load"; a failed shell must not look like an

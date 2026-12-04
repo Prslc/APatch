@@ -109,5 +109,21 @@ class Navigator(val navController: NavHostController) {
         }
     }
 
+    fun navigateToInstall(uris: List<Uri>, type: MODULE_TYPE = MODULE_TYPE.APM) {
+        val firstUri = uris.firstOrNull() ?: return
+        if (uris.size == 1) {
+            navigateToInstall(firstUri, type)
+            return
+        }
+        navController.navigate(
+            TerminalRoute(
+                taskType = TERMINAL_TASK_TYPE.INSTALL,
+                targetId = firstUri.toString(),
+                moduleType = type,
+                targetIds = uris.map(Uri::toString)
+            )
+        ) { launchSingleTop = true }
+    }
+
     fun popBackStack() = navController.popBackStack()
 }

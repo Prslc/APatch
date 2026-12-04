@@ -9,6 +9,7 @@ import me.bmax.apatch.R
 import org.apache.commons.compress.archivers.zip.ZipArchiveEntry
 import org.apache.commons.compress.archivers.zip.ZipFile
 import java.io.ByteArrayOutputStream
+import java.io.File
 import java.util.Properties
 
 @Immutable
@@ -47,6 +48,14 @@ object ModuleParser {
     }
 
     private const val MAX_PROP_SIZE = 1 * 1024 * 1024 // 1 MiB
+    private val moduleIdPattern = Regex("^[a-zA-Z][a-zA-Z0-9._-]+$")
+
+    internal fun isValidModuleId(id: String): Boolean = moduleIdPattern.matches(id)
+
+    internal fun readModuleId(archive: File): String? = archive.withInstallArchive { zip ->
+        val propEntry = zip.getEntry("module.prop") ?: return@withInstallArchive null
+        readProperties(zip, propEntry).getProperty("id")?.trim()?.takeIf(::isValidModuleId)
+    }
 
     fun parse(context: Context, uri: Uri): Result<ParsedModuleInfo> {
         return try {
@@ -56,9 +65,7 @@ object ModuleParser {
                         ModuleParseException(R.string.module_error_no_prop)
                     )
 
-                val properties = Properties().apply {
-                    load(readEntry(zip, propEntry).inputStream().reader(Charsets.UTF_8))
-                }
+                val properties = readProperties(zip, propEntry)
 
                 finalizeParsedInfo(properties, readIcon(zip, properties))
             }
@@ -70,7 +77,7 @@ object ModuleParser {
     private fun finalizeParsedInfo(properties: Properties, iconBytes: ByteArray?): Result<ParsedModuleInfo> {
         val id = properties.getProperty("id")?.trim()
         if (id.isNullOrEmpty()) return Result.failure(ModuleParseException(R.string.module_error_missing_id))
-        if (!id.matches("^[a-zA-Z][a-zA-Z0-9._-]+$".toRegex())) {
+        if (!isValidModuleId(id)) {
             return Result.failure(ModuleParseException(R.string.module_error_invalid_id, id))
         }
 
@@ -85,6 +92,10 @@ object ModuleParser {
                 icon = iconBytes
             )
         )
+    }
+
+    private fun readProperties(zip: ZipFile, entry: ZipArchiveEntry): Properties = Properties().apply {
+        load(readEntry(zip, entry).inputStream().reader(Charsets.UTF_8))
     }
 
     private fun readIcon(zip: ZipFile, properties: Properties): ByteArray? {

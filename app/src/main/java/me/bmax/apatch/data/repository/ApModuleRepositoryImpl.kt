@@ -2,7 +2,6 @@ package me.bmax.apatch.data.repository
 
 import android.net.Uri
 import android.util.Log
-import com.topjohnwu.superuser.CallbackList
 import com.topjohnwu.superuser.ShellUtils
 import com.topjohnwu.superuser.io.SuFile
 import me.bmax.apatch.APApplication
@@ -11,12 +10,16 @@ import me.bmax.apatch.apApp
 import me.bmax.apatch.ui.navigation.MODULE_TYPE
 import me.bmax.apatch.ui.page.apm.ModuleInfo
 import me.bmax.apatch.util.HanziToPinyin
+import me.bmax.apatch.util.ModuleParser
 import me.bmax.apatch.util.createRootShell
 import me.bmax.apatch.util.getRootShell
+import me.bmax.apatch.util.hasMetaModule
 import me.bmax.apatch.util.listModuleJson
+import me.bmax.apatch.util.streamShellOutput
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.io.IOException
 import java.util.Locale
 
 object ApModuleRepositoryImpl : ApModuleRepository {
@@ -69,11 +72,7 @@ object ApModuleRepositoryImpl : ApModuleRepository {
     }
 
     override suspend fun checkMetaModuleWarning(modules: List<ModuleInfo>): String? {
-        val needsMount = modules.any { module ->
-            val moduleDir = "/data/adb/modules/${module.id}"
-            SuFile.open("$moduleDir/system").isDirectory &&
-                    !SuFile.open("$moduleDir/skip_mount").isFile
-        }
+        val needsMount = modules.any { moduleNeedsMount("/data/adb/modules/${it.id}") }
         if (!needsMount) return null
 
         val metaDir = "/data/adb/metamodule"
@@ -110,53 +109,73 @@ object ApModuleRepositoryImpl : ApModuleRepository {
         type: MODULE_TYPE,
         onStdout: (String) -> Unit,
         onStderr: (String) -> Unit
-    ): Boolean {
-        val resolver = apApp.contentResolver
-        val file = File(apApp.cacheDir, "module_${type}_${System.currentTimeMillis()}.zip")
+    ): ModuleInstallResult {
+        val file = File.createTempFile("module_${type}_", ".zip", apApp.cacheDir)
 
-        val copied = runCatching {
-            resolver.openInputStream(uri)?.use { input ->
-                file.outputStream().use { output -> input.copyTo(output) }
-            } != null
-        }.getOrElse {
-            Log.e(TAG, "copy module failed", it)
-            false
-        }
-        if (!copied) {
-            if (file.exists()) file.delete()
-            return false
-        }
+        try {
+            val copied = try {
+                apApp.contentResolver.openInputStream(uri)?.use { input ->
+                    file.outputStream().use { output -> input.copyTo(output) }
+                } != null
+            } catch (error: IOException) {
+                Log.e(TAG, "Copy module failed", error)
+                false
+            }
+            if (!copied) return ModuleInstallResult(success = false)
 
-        val stdoutCb = object : CallbackList<String?>() {
-            override fun onAddElement(s: String?) { onStdout(s ?: "") }
-        }
-        val stderrCb = object : CallbackList<String?>() {
-            override fun onAddElement(s: String?) { onStderr(s ?: "") }
-        }
+            val stdoutCb = streamShellOutput(onStdout)
+            val stderrCb = streamShellOutput(onStderr)
 
-        val result = createRootShell().use { shell ->
-            shell.newJob()
-                .add("${APApplication.APD_PATH} module install \"${file.absolutePath}\"")
-                .to(stdoutCb, stderrCb)
-                .exec()
-        }
+            val result = createRootShell().use { shell ->
+                shell.newJob()
+                    .add("${APApplication.APD_PATH} module install ${ShellUtils.escapedString(file.absolutePath)}")
+                    .to(stdoutCb, stderrCb)
+                    .exec()
+            }
 
-        if (file.exists()) file.delete()
-        Log.i(TAG, "install $type module result: ${result.isSuccess}")
-        return result.isSuccess
+            Log.i(TAG, "Install $type module result: ${result.isSuccess}")
+            return ModuleInstallResult(
+                success = result.isSuccess,
+                needsMetaModule = result.isSuccess && type == MODULE_TYPE.APM && needsMetaModule(file),
+            )
+        } finally {
+            file.delete()
+        }
     }
+
+    private fun needsMetaModule(archive: File): Boolean = try {
+        if (hasMetaModule()) {
+            false
+        } else {
+            val moduleId = ModuleParser.readModuleId(archive)
+            moduleId != null && run {
+                val stagedDir = "/data/adb/modules_update/$moduleId"
+                val moduleDir = if (SuFile.open(stagedDir).isDirectory) {
+                    stagedDir
+                } else {
+                    "/data/adb/modules/$moduleId"
+                }
+                moduleNeedsMount(moduleDir)
+            }
+        }
+    } catch (error: Exception) {
+        Log.w(TAG, "Check MetaModule requirement failed", error)
+        false
+    }
+
+    private fun moduleNeedsMount(moduleDir: String): Boolean =
+        SuFile.open("$moduleDir/system").isDirectory &&
+            !SuFile.open("$moduleDir/skip_mount").isFile
 
     override suspend fun runAction(
         moduleId: String,
         onStdout: (String) -> Unit,
         onStderr: (String) -> Unit
     ): Boolean {
-        val stdoutCb = object : CallbackList<String?>() {
-            override fun onAddElement(s: String?) { onStdout(s ?: "") }
-        }
-        val stderrCb = object : CallbackList<String?>() {
-            override fun onAddElement(s: String?) { onStderr(s ?: "") }
-        }
+        if (!ModuleParser.isValidModuleId(moduleId)) return false
+
+        val stdoutCb = streamShellOutput(onStdout)
+        val stderrCb = streamShellOutput(onStderr)
 
         val result = createRootShell().use { shell ->
             shell.newJob()

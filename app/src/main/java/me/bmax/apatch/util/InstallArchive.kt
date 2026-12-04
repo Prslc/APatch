@@ -22,12 +22,15 @@ internal fun <T> withInstallArchive(
         input.use { source ->
             archive.outputStream().use { target -> source.copyTo(target) }
         }
-        return ZipFile.builder()
-            .setFile(archive)
-            .setIgnoreLocalFileHeader(true)
-            .get()
-            .use(read)
+        return archive.withInstallArchive(read)
     } finally {
         archive.delete()
     }
 }
+
+internal fun <T> File.withInstallArchive(read: (ZipFile) -> T): T =
+    ZipFile.builder()
+        .setFile(this)
+        .setIgnoreLocalFileHeader(true)
+        .get()
+        .use(read)

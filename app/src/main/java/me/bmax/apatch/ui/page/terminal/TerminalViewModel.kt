@@ -1,86 +1,170 @@
 package me.bmax.apatch.ui.page.terminal
 
+import android.os.Bundle
+import androidx.annotation.MainThread
 import androidx.core.net.toUri
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import me.bmax.apatch.data.repository.ApModuleRepository
 import me.bmax.apatch.data.repository.ApModuleRepositoryImpl
+import me.bmax.apatch.data.repository.ModuleInstallResult
 import me.bmax.apatch.ui.navigation.MODULE_TYPE
 import me.bmax.apatch.ui.navigation.TERMINAL_TASK_TYPE
 import me.bmax.apatch.util.LogBuffer
+import me.bmax.apatch.util.hasMetaModule
 
-class TerminalViewModel(
-    private val moduleRepo: ApModuleRepository = ApModuleRepositoryImpl
+class TerminalViewModel @JvmOverloads constructor(
+    private val savedStateHandle: SavedStateHandle,
+    private val moduleRepo: ApModuleRepository = ApModuleRepositoryImpl,
 ) : ViewModel() {
-    private val _uiState = MutableStateFlow(TerminalUiState())
+    private val savedTask = savedStateHandle.get<TerminalUiState>(TASK_STATE_KEY)
+    val wasRestored = savedTask != null
+
+    private val _uiState = MutableStateFlow(
+        when {
+            savedTask == null -> TerminalUiState()
+            savedTask.isRunning -> savedTask.copy(isRunning = false, isFinished = true)
+            else -> savedTask
+        }
+    )
     val uiState = _uiState.asStateFlow()
 
-    private val _logs = MutableStateFlow("")
+    private val restoredLog = savedStateHandle.get<Bundle>(LOG_STATE_KEY)?.getString(LOG_TEXT_KEY).orEmpty()
+    private val _logs = MutableStateFlow(restoredLog)
     val logs = _logs.asStateFlow()
 
     private val logBuffer = LogBuffer(
         scope = viewModelScope,
+        intervalMs = 16,
         maxLength = MAX_LOG_LENGTH,
     ) { _logs.value = it }
+
+    private val fullLog = StringBuilder(restoredLog)
+    private val logLock = Any()
 
     private val clearScreenSequence = "\u001B[H\u001B[J"
 
     private companion object {
-        // Cap the retained install log to bound memory usage on long installs.
+        const val TASK_STATE_KEY = "terminal_task_state"
+        const val LOG_STATE_KEY = "terminal_log_state"
+        const val LOG_TEXT_KEY = "text"
         const val MAX_LOG_LENGTH = 100_000
     }
 
+    init {
+        savedStateHandle.setSavedStateProvider(LOG_STATE_KEY) {
+            Bundle().apply { putString(LOG_TEXT_KEY, _logs.value) }
+        }
+    }
+
+    @MainThread
     fun executeTask(
         taskType: TERMINAL_TASK_TYPE,
         targetId: String,
-        moduleType: MODULE_TYPE
+        moduleType: MODULE_TYPE,
+        targetIds: List<String> = emptyList(),
     ) {
-        if (_uiState.value.isRunning) return
+        if (savedStateHandle.contains(TASK_STATE_KEY)) return
+        publishTaskState(TerminalUiState(isRunning = true))
 
         viewModelScope.launch(Dispatchers.IO) {
-            _uiState.update { it.copy(isRunning = true) }
+            val result = try {
+                when (taskType) {
+                    TERMINAL_TASK_TYPE.INSTALL -> {
+                        val targets = targetIds.ifEmpty { listOf(targetId) }
+                        var succeeded = false
+                        var needsMetaModule = false
+                        targets.forEachIndexed { index, target ->
+                            ensureActive()
+                            val uri = target.toUri()
+                            if (targets.size > 1) {
+                                appendLog("[${index + 1}/${targets.size}] ${uri.lastPathSegment.orEmpty()}")
+                            }
+                            val installResult = try {
+                                moduleRepo.installModule(
+                                    uri = uri,
+                                    type = moduleType,
+                                    onStdout = ::appendLog,
+                                    onStderr = ::appendLog,
+                                )
+                            } catch (error: CancellationException) {
+                                throw error
+                            } catch (error: Exception) {
+                                appendLog(error.localizedMessage ?: error.javaClass.simpleName)
+                                ModuleInstallResult(success = false)
+                            }
+                            succeeded = succeeded || installResult.success
+                            needsMetaModule = needsMetaModule || installResult.needsMetaModule
+                            if (targets.size > 1) {
+                                appendLog(if (installResult.success) "Install succeeded" else "Install failed")
+                            }
+                        }
+                        val metaModuleInstalled = needsMetaModule && targets.size > 1 &&
+                            runCatching { hasMetaModule() }.getOrDefault(false)
+                        ModuleInstallResult(succeeded, needsMetaModule && !metaModuleInstalled)
+                    }
 
-            val success = when (taskType) {
-                TERMINAL_TASK_TYPE.INSTALL -> {
-                    val uri = targetId.toUri()
-                    moduleRepo.installModule(
-                        uri = uri,
-                        type = moduleType,
-                        onStdout = { appendLog(it) },
-                        onStderr = { appendLog(it) }
+                    TERMINAL_TASK_TYPE.ACTION -> ModuleInstallResult(
+                        success = moduleRepo.runAction(
+                            moduleId = targetId,
+                            onStdout = { appendLog(it) },
+                            onStderr = { appendLog(it) }
+                        ),
                     )
                 }
-
-                TERMINAL_TASK_TYPE.ACTION -> {
-                    moduleRepo.runAction(
-                        moduleId = targetId,
-                        onStdout = { appendLog(it) },
-                        onStderr = { appendLog(it) }
-                    )
-                }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                appendLog(error.localizedMessage ?: error.javaClass.simpleName)
+                ModuleInstallResult(success = false)
             }
 
             logBuffer.flush()
-            _uiState.update { it.copy(
-                isRunning = false,
-                isFinished = true,
-                isSuccess = success
-            ) }
+            withContext(Dispatchers.Main) {
+                publishTaskState(
+                    TerminalUiState(
+                        isFinished = true,
+                        isSuccess = result.success,
+                        showMetaModuleWarning = result.needsMetaModule,
+                    )
+                )
+            }
         }
     }
 
-    private fun appendLog(line: String) {
-        if (line.startsWith(clearScreenSequence)) {     //  clear command
-            logBuffer.clearAndAppend(line.removePrefix(clearScreenSequence))
+    private fun publishTaskState(state: TerminalUiState) {
+        savedStateHandle[TASK_STATE_KEY] = state
+        _uiState.value = state
+    }
+
+    fun dismissMetaModuleWarning() {
+        publishTaskState(_uiState.value.copy(showMetaModuleWarning = false))
+    }
+
+    private fun appendLog(line: String) = synchronized(logLock) {
+        val clearsScreen = line.startsWith(clearScreenSequence)
+        val logLine = line.removePrefix(clearScreenSequence)
+        if (!clearsScreen || logLine.isNotEmpty()) {
+            fullLog.append(logLine).append('\n')
+            if (fullLog.length > MAX_LOG_LENGTH) {
+                fullLog.delete(0, fullLog.length - MAX_LOG_LENGTH)
+            }
+        }
+
+        if (clearsScreen) {
+            logBuffer.clearAndAppend(logLine)
         } else {
-            logBuffer.append(line)
+            logBuffer.append(logLine)
         }
     }
 
-    fun getFullLog() = logBuffer.snapshot()
+    fun getFullLog(): String = synchronized(logLock) { fullLog.toString() }
 }

@@ -4,6 +4,11 @@ import android.net.Uri
 import me.bmax.apatch.ui.navigation.MODULE_TYPE
 import me.bmax.apatch.ui.page.apm.ModuleInfo
 
+data class ModuleInstallResult(
+    val success: Boolean,
+    val needsMetaModule: Boolean = false,
+)
+
 interface ApModuleRepository {
     suspend fun listModules(): Result<List<ModuleInfo>>
 
@@ -24,7 +29,7 @@ interface ApModuleRepository {
         type: MODULE_TYPE,
         onStdout: (String) -> Unit = {},
         onStderr: (String) -> Unit = {}
-    ): Boolean
+    ): ModuleInstallResult
 
     suspend fun runAction(
         moduleId: String,
