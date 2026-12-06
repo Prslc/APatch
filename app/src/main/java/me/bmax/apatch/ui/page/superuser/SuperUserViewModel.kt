@@ -67,10 +67,20 @@ class SuperUserViewModel(
         // this screen's state so the UI never reads a second flow.
         viewModelScope.launch {
             AppRepository.apps.collect { apps ->
-                _uiState.update { it.copy(apps = apps).withVisibleApps() }
+                _uiState.update { it.withUpdatedApps(apps) }
             }
         }
     }
+
+    private fun SuperUserUiState.withUpdatedApps(updatedApps: List<AppInfo>): SuperUserUiState {
+        val positions = apps.withIndex().associate { (index, app) -> app.listKey to index }
+        val order = compareBy<AppInfo> { positions[it.listKey] ?: Int.MAX_VALUE }
+            .then(buildComparator(sortBy))
+        return copy(apps = updatedApps.sortedWith(order)).withVisibleApps()
+    }
+
+    private fun SuperUserUiState.withResortedApps(): SuperUserUiState =
+        copy(apps = apps.sortedWith(buildComparator(sortBy))).withVisibleApps()
 
     /** Recomputes the single visible list held in [SuperUserUiState]. */
     private fun SuperUserUiState.withVisibleApps(): SuperUserUiState {
@@ -87,24 +97,34 @@ class SuperUserViewModel(
                         app.lowercaseLabel.contains(trimmedQuery) ||
                         app.pinyinLabel.contains(trimmedQuery)
             }
-            .sortedWith(buildComparator(sortBy))
             .toList()
         return copy(filteredApps = visible)
     }
 
-    fun fetchAppList() {
+    fun fetchAppList(scrollToTop: Boolean = false) {
         if (_uiState.value.isRefreshing) return
         viewModelScope.launch {
             _uiState.update { it.copy(isRefreshing = true, error = null) }
             val result = AppRepository.fetchAppList()
             result.onFailure { Log.e("SuperUserVM", "fetchAppList failed", it) }
             _uiState.update {
-                it.copy(
-                    apps = AppRepository.apps.value,
+                val state = it.copy(
                     isRefreshing = false,
                     hasLoaded = result.isSuccess,
                     error = result.exceptionOrNull()
-                ).withVisibleApps()
+                )
+                if (result.isSuccess) {
+                    state.copy(
+                        apps = AppRepository.apps.value,
+                        refreshScrollRequest = if (scrollToTop) {
+                            state.refreshScrollRequest + 1
+                        } else {
+                            state.refreshScrollRequest
+                        }
+                    ).withResortedApps()
+                } else {
+                    state
+                }
             }
         }
     }
@@ -197,11 +217,11 @@ class SuperUserViewModel(
     }
 
     fun toggleSystemApps() {
-        _uiState.update { it.copy(showSystemApps = !it.showSystemApps).withVisibleApps() }
+        _uiState.update { it.copy(showSystemApps = !it.showSystemApps).withResortedApps() }
     }
 
     fun updateSort(sortBy: SortBy) {
-        _uiState.update { it.copy(sortBy = sortBy).withVisibleApps() }
+        _uiState.update { it.copy(sortBy = sortBy).withResortedApps() }
         persistSort(sortBy)
     }
 }

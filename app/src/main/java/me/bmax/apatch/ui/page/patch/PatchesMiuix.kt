@@ -20,12 +20,18 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -125,6 +131,7 @@ fun PatchesScreenMiuix(
 
     if (uiState.jailbreakBlocked) {
         Scaffold(
+            contentWindowInsets = WindowInsets.safeDrawing,
             topBar = {
                 TopBar(
                     title = stringResource(R.string.patch_config_title),
@@ -139,6 +146,7 @@ fun PatchesScreenMiuix(
                     .fillMaxSize()
                     .withBackdrop(backdrop)
                     .padding(innerPadding)
+                    .consumeWindowInsets(innerPadding)
                     .padding(12.dp)
             ) {
                 WarningCard(
@@ -194,6 +202,7 @@ fun PatchesScreenMiuix(
     }
 
     Scaffold(
+        contentWindowInsets = WindowInsets.safeDrawing,
         topBar = {
             TopBar(
                 title = stringResource(R.string.patch_config_title),
@@ -222,6 +231,7 @@ fun PatchesScreenMiuix(
                 .verticalScroll(scrollState)
                 .overScrollVertical()
                 .padding(innerPadding)
+                .consumeWindowInsets(innerPadding)
                 .padding(horizontal = 16.dp)
                 .padding(bottom = 10.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
@@ -337,7 +347,8 @@ fun PatchesScreenMiuix(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(colorScheme.surface.copy(alpha = 0.8f)),
+                .background(colorScheme.surface.copy(alpha = 0.8f))
+                .windowInsetsPadding(WindowInsets.safeDrawing),
             contentAlignment = Alignment.Center
         ) {
             LoadingIndicatorMiuix()
@@ -360,6 +371,9 @@ private fun BottomButtons(
         modifier = Modifier
             .fillMaxWidth()
             .background(colorScheme.surface.copy(alpha = 0.95f))
+            .windowInsetsPadding(
+                WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
+            )
             .padding(horizontal = 16.dp, vertical = 10.dp)
     ) {
 
@@ -802,9 +816,16 @@ private fun TopBar(
     scrollBehavior: ScrollBehavior,
     onBack: () -> Unit
 ) {
+    val barColor = backdrop.getAppBarColor()
     SmallTopAppBar(
-        modifier = Modifier.blurEffect(backdrop),
-        color = backdrop.getAppBarColor(),
+        modifier = Modifier
+            .blurEffect(backdrop)
+            .background(barColor)
+            .windowInsetsPadding(
+                WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top)
+            ),
+        defaultWindowInsetsPadding = false,
+        color = barColor,
         title = title,
         scrollBehavior = scrollBehavior,
         navigationIcon = {

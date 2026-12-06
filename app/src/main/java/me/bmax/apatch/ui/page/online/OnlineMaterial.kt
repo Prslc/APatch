@@ -5,13 +5,17 @@ import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -51,11 +55,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.Dispatchers
@@ -67,6 +71,7 @@ import me.bmax.apatch.ui.component.ScrollToTopOnChange
 import me.bmax.apatch.ui.component.dialog.ConfirmResult
 import me.bmax.apatch.ui.component.dialog.ModuleDownloadProgressHost
 import me.bmax.apatch.ui.component.dialog.rememberConfirmDialog
+import me.bmax.apatch.ui.component.labeltext.LabelTextMaterial
 import me.bmax.apatch.ui.component.searchbar.AppSearchBar
 import me.bmax.apatch.ui.navigation.LocalNavigator
 import me.bmax.apatch.ui.navigation.MODULE_TYPE
@@ -99,9 +104,8 @@ fun OnlineScreenMaterial(
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val pullRefreshState = rememberPullToRefreshState()
 
-    val titleText = stringResource(
-        if (kpmOnly) R.string.online_kpm_title else R.string.online_apm_title
-    )
+    val moduleNameRes = if (kpmOnly) R.string.kpm else R.string.apm
+    val titleText = stringResource(R.string.online_module_title, stringResource(moduleNameRes))
     val installText = stringResource(R.string.online_install)
     val updateText = stringResource(R.string.online_update)
     val cancelText = stringResource(android.R.string.cancel)
@@ -205,6 +209,7 @@ fun OnlineScreenMaterial(
     }
 
     Scaffold(
+        contentWindowInsets = WindowInsets.safeDrawing,
         modifier = Modifier
             .fillMaxSize()
             .nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -262,8 +267,7 @@ fun OnlineScreenMaterial(
                 hasMore = uiState.hasMore,
                 isLoadingMore = uiState.isLoadingMore,
                 errorMessage = uiState.errorMessage,
-                topPadding = paddingValues.calculateTopPadding(),
-                bottomPadding = 16.dp,
+                scaffoldPadding = paddingValues,
                 backdrop = backdrop,
                 listState = listState,
                 onOpenDetail = { module -> detailModule = module },
@@ -297,14 +301,14 @@ private fun OnlineModuleList(
     hasMore: Boolean,
     isLoadingMore: Boolean,
     errorMessage: String,
-    topPadding: Dp,
-    bottomPadding: Dp,
+    scaffoldPadding: PaddingValues,
     backdrop: LayerBackdrop?,
     listState: LazyListState,
     onOpenDetail: (OnlineModule) -> Unit,
     onLoadMore: () -> Unit,
     onRetry: () -> Unit
 ) {
+    val layoutDirection = LocalLayoutDirection.current
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
@@ -312,10 +316,10 @@ private fun OnlineModuleList(
         state = listState,
         verticalArrangement = Arrangement.spacedBy(16.dp),
         contentPadding = PaddingValues(
-            top = topPadding + 16.dp,
-            bottom = bottomPadding + 16.dp,
-            start = 16.dp,
-            end = 16.dp
+            top = scaffoldPadding.calculateTopPadding() + 16.dp,
+            bottom = scaffoldPadding.calculateBottomPadding() + 32.dp,
+            start = scaffoldPadding.calculateStartPadding(layoutDirection) + 16.dp,
+            end = scaffoldPadding.calculateEndPadding(layoutDirection) + 16.dp
         )
     ) {
         when (state) {
@@ -404,57 +408,45 @@ private fun OnlineModuleItem(
         color = MaterialTheme.colorScheme.surfaceBright
     ) {
         Column(
-            modifier = Modifier
-                .padding(horizontal = 16.dp)
-                .padding(top = 12.dp, bottom = 12.dp)
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                verticalAlignment = Alignment.Top
             ) {
-                Column(modifier = Modifier.fillMaxWidth(0.8f)) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(2.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
-                        Text(
-                            text = module.id,
-                            fontSize = MaterialTheme.typography.titleMedium.fontSize,
-                            fontWeight = FontWeight.SemiBold,
-                            lineHeight = MaterialTheme.typography.bodySmall.lineHeight,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f, false)
-                        )
+                        LabelTextMaterial(label = if (module.kpm) "KPM" else "APM")
+                        if (module.installed) {
+                            LabelTextMaterial(
+                                label = if (module.installedVersion.isBlank()) {
+                                    stringResource(R.string.online_installed)
+                                } else {
+                                    stringResource(R.string.online_installed_version, module.installedVersion)
+                                },
+                                containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                            )
+                        }
                     }
-
-                    if (module.author.isNotBlank()) {
-                        Text(
-                            text = module.author,
-                            fontSize = MaterialTheme.typography.bodySmall.fontSize,
-                            lineHeight = MaterialTheme.typography.bodySmall.lineHeight,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-
-                    if (module.installed) {
-                        Text(
-                            text = if (module.installedVersion.isBlank()) {
-                                stringResource(R.string.online_installed)
-                            } else {
-                                stringResource(
-                                    R.string.online_installed_version,
-                                    module.installedVersion
-                                )
-                            },
-                            fontSize = MaterialTheme.typography.labelSmall.fontSize,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                    }
+                    Text(
+                        text = module.id,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
 
                 if (module.stars > 0) {
+                    Spacer(Modifier.width(12.dp))
                     val stars = ModuleRepo.formatStars(module.stars)
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
@@ -473,14 +465,23 @@ private fun OnlineModuleItem(
                 }
             }
 
+            if (module.author.isNotBlank()) {
+                Text(
+                    text = module.author,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+
             if (module.summary.isNotBlank()) {
-                Spacer(Modifier.height(8.dp))
                 Text(
                     text = module.summary,
                     fontSize = MaterialTheme.typography.bodySmall.fontSize,
                     lineHeight = MaterialTheme.typography.bodySmall.lineHeight,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 3,
+                    maxLines = 4,
                     overflow = TextOverflow.Ellipsis
                 )
             }

@@ -4,8 +4,19 @@ import androidx.compose.animation.core.EaseInOut
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.MutatePriority
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
@@ -25,6 +36,10 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.unit.dp
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.compose.material3.MaterialTheme
@@ -38,6 +53,8 @@ import me.bmax.apatch.ui.component.snackbar.AppSnackbarHostState
 import me.bmax.apatch.ui.component.bottombar.BottomBar
 import me.bmax.apatch.ui.component.bottombar.BottomBarDestination
 import me.bmax.apatch.ui.component.bottombar.ModuleCounts
+import me.bmax.apatch.ui.component.bottombar.NavigationRailMaterial
+import me.bmax.apatch.ui.component.bottombar.NavigationRailMiuix
 import me.bmax.apatch.ui.component.bottombar.rememberAvailablePages
 import me.bmax.apatch.ui.component.snackbar.SwipeableSnackbarHostMaterial
 import me.bmax.apatch.ui.component.snackbar.rememberAppSnackbarHostState
@@ -123,11 +140,25 @@ fun MainScreen() {
         LocalSelectedPage provides mainPagerState.selectedPage,
         LocalEnableBlur provides blurEnabled
     ) {
+        val focusManager = LocalFocusManager.current
+        val windowSize = LocalWindowInfo.current.containerDpSize
+        val useNavigationRail = windowSize.width >= 840.dp ||
+            (windowSize.width >= 600.dp && windowSize.height < windowSize.width * 1.2f)
+
         val pagerContent = @Composable { innerPadding: PaddingValues ->
+            val pagerInsets = if (uiMode == UiMode.Material) {
+                Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+            } else {
+                Modifier
+            }
             HorizontalPager(
                 modifier = Modifier
                     .fillMaxSize()
-                    .withBackdrop(backdrop),
+                    .then(pagerInsets)
+                    .withBackdrop(backdrop)
+                    .pointerInput(focusManager) {
+                        detectTapGestures(onTap = { focusManager.clearFocus(force = true) })
+                    },
                 state = mainPagerState.pagerState,
                 beyondViewportPageCount = if (contentReady) 1 else 0,
                 userScrollEnabled = availablePages.contains(BottomBarDestination.AModule),
@@ -177,20 +208,39 @@ fun MainScreen() {
             }
         }
 
+        val mainContent = @Composable { innerPadding: PaddingValues ->
+            val railInsets = if (useNavigationRail) {
+                Modifier.windowInsetsPadding(
+                    WindowInsets.systemBars.union(WindowInsets.displayCutout).only(WindowInsetsSides.Start)
+                )
+            } else {
+                Modifier
+            }
+            Row(Modifier.fillMaxSize().then(railInsets)) {
+                if (useNavigationRail) {
+                    when (uiMode) {
+                        UiMode.Miuix -> NavigationRailMiuix()
+                        UiMode.Material -> NavigationRailMaterial()
+                    }
+                }
+                Box(Modifier.weight(1f)) { pagerContent(innerPadding) }
+            }
+        }
+
         when (uiMode) {
             UiMode.Miuix -> Scaffold(
-                bottomBar = { BottomBar(backdrop) },
+                bottomBar = { if (!useNavigationRail) BottomBar(backdrop) },
                 snackbarHost = { SnackbarHost(state = snackBarHostState.miuixState) },
-                content = pagerContent,
+                content = mainContent,
             )
 
             UiMode.Material -> Material3Scaffold(
-                bottomBar = { BottomBar(backdrop) },
+                bottomBar = { if (!useNavigationRail) BottomBar(backdrop) },
                 containerColor = MaterialTheme.colorScheme.surfaceContainer,
                 snackbarHost = {
                     SwipeableSnackbarHostMaterial(hostState = snackBarHostState.materialState)
                 },
-                content = pagerContent,
+                content = mainContent,
             )
         }
     }

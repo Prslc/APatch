@@ -85,8 +85,7 @@
     <string name="online_download_cancelled">下载已取消</string>
     <string name="online_install_failed">安装失败：%d</string>
     <string name="online_module">在线模块</string>
-    <string name="online_apm_title">APModule 模块仓库</string>
-    <string name="online_kpm_title">KPModule 模块仓库</string>
+    <string name="online_module_title">%1$s仓库</string>
     <string name="online_install">安装</string>
     <string name="online_install_confirm">安装 %s？</string>
     <string name="online_update">更新</string>
@@ -287,7 +286,6 @@
     <string name="apm_search_count">找到 %d 个模块</string>
     <string name="apm_refresh">刷新</string>
     <string name="apm_sort">排序</string>
-    <string name="apm_sort_default">默认</string>
     <string name="apm_sort_enabled_first">已启用的优先</string>
     <string name="apm_sort_action_first">有操作的优先</string>
     <string name="apm_sort_web_first">有 WebUI 的优先</string>

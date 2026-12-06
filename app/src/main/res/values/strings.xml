@@ -150,8 +150,7 @@
     <string name="online_download_cancelled">Download cancelled</string>
     <string name="online_install_failed">Install failed: %d</string>
     <string name="online_module">Online modules</string>
-    <string name="online_apm_title">APModule repository</string>
-    <string name="online_kpm_title">KPModule repository</string>
+    <string name="online_module_title">%1$s repository</string>
     <string name="online_install">Install</string>
     <string name="online_install_confirm">Install %s?</string>
     <string name="online_update">Update</string>
@@ -183,7 +182,6 @@
     <string name="apm_search_count">%d module(s) found</string>
     <string name="apm_refresh">Refresh</string>
     <string name="apm_sort">Sort</string>
-    <string name="apm_sort_default">Default</string>
     <string name="apm_sort_enabled_first">Enabled first</string>
     <string name="apm_sort_action_first">Action first</string>
     <string name="apm_sort_web_first">WebUI first</string>

@@ -22,12 +22,18 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -124,9 +130,11 @@ fun PatchesScreenMaterial(
         Scaffold(
             modifier = Modifier.fillMaxSize(),
             containerColor = MaterialTheme.colorScheme.surfaceContainer,
+            contentWindowInsets = WindowInsets.safeDrawing,
             topBar = {
                 Column(modifier = Modifier.material3BlurEffect(backdrop)) {
                     TopAppBar(
+                        windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top),
                         title = {
                             Text(
                                 text = stringResource(R.string.patch_config_title),
@@ -155,6 +163,7 @@ fun PatchesScreenMaterial(
                     .fillMaxSize()
                     .withBackdrop(backdrop)
                     .padding(innerPadding)
+                    .consumeWindowInsets(innerPadding)
                     .padding(12.dp)
             ) {
                 WarningCard(
@@ -213,9 +222,11 @@ fun PatchesScreenMaterial(
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        contentWindowInsets = WindowInsets.safeDrawing,
         topBar = {
             Column(modifier = Modifier.material3BlurEffect(backdrop)) {
                 TopAppBar(
+                    windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top),
                     title = {
                         Text(
                             text = stringResource(R.string.patch_config_title),
@@ -257,6 +268,7 @@ fun PatchesScreenMaterial(
                 .withBackdrop(backdrop)
                 .verticalScroll(scrollState)
                 .padding(innerPadding)
+                .consumeWindowInsets(innerPadding)
                 .padding(horizontal = 16.dp)
                 .padding(bottom = 10.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
@@ -368,7 +380,8 @@ fun PatchesScreenMaterial(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.8f)),
+                .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.8f))
+                .windowInsetsPadding(WindowInsets.safeDrawing),
             contentAlignment = Alignment.Center
         ) {
             CircularProgressIndicator()
@@ -391,6 +404,9 @@ private fun BottomButtonsMaterial(
         modifier = Modifier
             .fillMaxWidth()
             .background(MaterialTheme.colorScheme.surfaceContainer)
+            .windowInsetsPadding(
+                WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
+            )
             .padding(horizontal = 16.dp, vertical = 10.dp)
     ) {
         when {

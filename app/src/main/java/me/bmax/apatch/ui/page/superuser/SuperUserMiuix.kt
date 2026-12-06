@@ -82,6 +82,7 @@ fun SuperUserScreenMiuix(
         uiState.sortBy,
         uiState.showSystemApps,
         uiState.search,
+        uiState.refreshScrollRequest,
         isBusy = { uiState.isRefreshing },
         observedList = { latestAppList.value }
     )
@@ -116,7 +117,7 @@ fun SuperUserScreenMiuix(
                     stringResource(R.string.refresh_refresh),
                     stringResource(R.string.refresh_complete)
                 ),
-                onRefresh = { viewModel.fetchAppList() },
+                onRefresh = { viewModel.fetchAppList(scrollToTop = true) },
                 contentPadding = innerPadding
             ) {
                 val appList = uiState.filteredApps
@@ -148,7 +149,7 @@ fun SuperUserScreenMiuix(
                         } else {
                             items(
                                 items = appList,
-                                key = { it.packageName + it.uid }
+                                key = { it.listKey }
                             ) { app ->
                                 AppItem(
                                     app = app,

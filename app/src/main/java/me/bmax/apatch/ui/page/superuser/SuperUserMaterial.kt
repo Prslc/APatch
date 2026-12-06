@@ -104,6 +104,7 @@ fun SuperUserScreenMaterial(
         uiState.sortBy,
         uiState.showSystemApps,
         uiState.search,
+        uiState.refreshScrollRequest,
         isBusy = { uiState.isRefreshing },
         observedList = { latestAppList.value }
     )
@@ -158,7 +159,7 @@ fun SuperUserScreenMaterial(
         PullToRefreshBox(
             state = pullRefreshState,
             isRefreshing = uiState.isRefreshing,
-            onRefresh = { viewModel.fetchAppList() },
+            onRefresh = { viewModel.fetchAppList(scrollToTop = true) },
             modifier = Modifier.fillMaxSize(),
             indicator = {
                 PullToRefreshDefaults.LoadingIndicator(
@@ -185,7 +186,7 @@ fun SuperUserScreenMaterial(
                 if (uiState.filteredApps.isNotEmpty()) {
                     itemsIndexed(
                         items = uiState.filteredApps,
-                        key = { _, app -> app.packageName + app.uid }
+                        key = { _, app -> app.listKey }
                     ) { index, app ->
                         AppItemMaterial(
                             app = app,

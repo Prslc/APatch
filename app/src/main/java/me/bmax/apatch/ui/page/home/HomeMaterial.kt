@@ -158,7 +158,7 @@ fun HomeScreenMaterial(
                 .verticalScroll(rememberScrollState())
                 .padding(
                     top = paddingValues.calculateTopPadding() + 12.dp,
-                    bottom = bottomPadding + 16.dp,
+                    bottom = maxOf(paddingValues.calculateBottomPadding(), bottomPadding) + 16.dp,
                     start = 16.dp,
                     end = 16.dp
                 ),

@@ -46,6 +46,7 @@ import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.CheckBox
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Download
@@ -53,9 +54,8 @@ import androidx.compose.material.icons.filled.Error
 import androidx.compose.material.icons.filled.HorizontalSplit
 import androidx.compose.material.icons.filled.Photo
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.RadioButtonChecked
+import androidx.compose.material.icons.outlined.CheckBoxOutlineBlank
 import androidx.compose.material.icons.outlined.Cloud
-import androidx.compose.material.icons.outlined.RadioButtonUnchecked
 import androidx.compose.material3.AlertDialogDefaults
 import androidx.compose.material3.BasicAlertDialog
 import androidx.compose.material3.Button
@@ -92,7 +92,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.livedata.observeAsState
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -377,16 +376,11 @@ private fun SortDropdown(
     viewModel: APModuleViewModel
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    var sortIndex by remember {
-        mutableIntStateOf(
-            when {
-                uiState.sortEnabledFirst -> 1
-                uiState.sortActionFirst -> 2
-                uiState.sortWebFirst -> 3
-                else -> 0
-            }
-        )
-    }
+    val options = listOf(
+        Triple(R.string.apm_sort_enabled_first, uiState.sortEnabledFirst, viewModel::toggleSortEnabledFirst),
+        Triple(R.string.apm_sort_web_first, uiState.sortWebFirst, viewModel::toggleSortWebFirst),
+        Triple(R.string.apm_sort_action_first, uiState.sortActionFirst, viewModel::toggleSortActionFirst),
+    )
     var expanded by remember { mutableStateOf(false) }
     Box {
         IconButton(onClick = { expanded = true }) {
@@ -402,40 +396,29 @@ private fun SortDropdown(
             DropdownMenuGroup(
                 shapes = MenuDefaults.groupShape(index = 0, count = 1)
             ) {
-                listOf(
-                    R.string.apm_sort_default,
-                    R.string.apm_sort_enabled_first,
-                    R.string.apm_sort_action_first,
-                    R.string.apm_sort_web_first
-                ).forEachIndexed { index, res ->
+                options.forEachIndexed { index, (label, checked, toggle) ->
                     SelectableDropdownMenuItem(
-                        selected = sortIndex == index,
+                        selected = checked,
                         onClick = {
-                            sortIndex = index
-                            when (sortIndex) {
-                                0 -> viewModel.resetSort()
-                                1 -> viewModel.selectSortEnabledFirst()
-                                2 -> viewModel.selectSortActionFirst()
-                                3 -> viewModel.selectSortWebFirst()
-                            }
+                            toggle()
                             expanded = false
                         },
-                        text = { Text(stringResource(res)) },
+                        text = { Text(stringResource(label)) },
                         leadingIcon = {
                             Icon(
-                                imageVector = Icons.Outlined.RadioButtonUnchecked,
+                                imageVector = Icons.Outlined.CheckBoxOutlineBlank,
                                 contentDescription = null
                             )
                         },
                         selectedLeadingIcon = {
                             Icon(
-                                imageVector = Icons.Filled.RadioButtonChecked,
+                                imageVector = Icons.Filled.CheckBox,
                                 contentDescription = null
                             )
                         },
                         shapes = MenuDefaults.itemShape(
                             index = index,
-                            count = 4
+                            count = options.size
                         )
                     )
                 }

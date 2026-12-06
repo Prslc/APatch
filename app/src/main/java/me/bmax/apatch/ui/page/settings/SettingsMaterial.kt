@@ -132,7 +132,7 @@ fun SettingScreenMaterial(
                 .withBackdrop(backdrop),
             contentPadding = PaddingValues(
                 top = paddingValues.calculateTopPadding(),
-                bottom = paddingValues.calculateBottomPadding() + 16.dp
+                bottom = maxOf(paddingValues.calculateBottomPadding(), bottomPadding) + 16.dp
             )
         ) {
             item {
@@ -269,7 +269,6 @@ fun SettingScreenMaterial(
                         )
                     }
                 }
-                Spacer(Modifier.height(bottomPadding))
             }
         }
     }
