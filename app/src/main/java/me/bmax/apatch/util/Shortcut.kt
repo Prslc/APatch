@@ -3,6 +3,8 @@ package me.bmax.apatch.util
 import android.app.AppOpsManager
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ShortcutInfo
+import android.content.pm.ShortcutManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
@@ -18,6 +20,7 @@ import com.topjohnwu.superuser.io.SuFile
 import com.topjohnwu.superuser.io.SuFileInputStream
 import me.bmax.apatch.R
 import me.bmax.apatch.ui.MainActivity
+import me.bmax.apatch.ui.ModuleActionShortcutActivity
 import me.bmax.apatch.util.ui.isColorOS
 import me.bmax.apatch.util.ui.isHyperOS
 import me.bmax.apatch.util.ui.isMiui
@@ -26,6 +29,39 @@ object Shortcut {
 
     private const val TAG = "ModuleShortcut"
 
+    fun migrateModuleActionShortcuts(context: Context) {
+        val manager = context.getSystemService(ShortcutManager::class.java) ?: return
+        runCatching {
+            val updates = (manager.pinnedShortcuts + manager.dynamicShortcuts)
+                .asSequence()
+                .distinctBy { it.id }
+                .filter { it.isEnabled && it.id.startsWith("module_action_") }
+                .mapNotNull { shortcut ->
+                    val intent = shortcut.intent ?: return@mapNotNull null
+                    if (intent.component?.className != MainActivity::class.java.name ||
+                        intent.getStringExtra("shortcut_type") != "module_action"
+                    ) return@mapNotNull null
+                    val moduleId = intent.getStringExtra("module_id") ?: return@mapNotNull null
+                    if (shortcut.id != "module_action_$moduleId" || !ModuleParser.isValidModuleId(moduleId)) {
+                        return@mapNotNull null
+                    }
+                    ShortcutInfo.Builder(context, shortcut.id)
+                        .setIntent(moduleActionIntent(context, moduleId))
+                        .build()
+                }
+                .toList()
+            if (updates.isNotEmpty()) manager.updateShortcuts(updates)
+        }.onFailure { Log.w(TAG, "Failed to migrate module action shortcuts", it) }
+    }
+
+    private fun moduleActionIntent(context: Context, moduleId: String) =
+        Intent(context, ModuleActionShortcutActivity::class.java).apply {
+            action = Intent.ACTION_VIEW
+            putExtra("shortcut_type", "module_action")
+            putExtra("module_id", moduleId)
+            addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        }
+
     fun createModuleActionShortcut(
         context: Context,
         moduleId: String,
@@ -33,19 +69,13 @@ object Shortcut {
         iconUri: String?
     ) {
         val shortcutId = "module_action_$moduleId"
-        val shortcutIntent = Intent(context, MainActivity::class.java).apply {
-            action = Intent.ACTION_VIEW
-            putExtra("shortcut_type", "module_action")
-            putExtra("module_id", moduleId)
-            addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-        }
         createModuleShortcut(
             context = context,
             moduleId = moduleId,
             name = name,
             iconUri = iconUri,
             shortcutId = shortcutId,
-            shortcutIntent = shortcutIntent,
+            shortcutIntent = moduleActionIntent(context, moduleId),
             logPrefix = "createModuleActionShortcut"
         )
     }

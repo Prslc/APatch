@@ -14,6 +14,8 @@ import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
 import com.topjohnwu.superuser.CallbackList
+import me.bmax.apatch.ui.AppIconFetcher
+import me.bmax.apatch.ui.AppIconKeyer
 import me.bmax.apatch.ui.CrashHandleActivity
 import me.bmax.apatch.util.APatchCli
 import me.bmax.apatch.util.APatchKeyHelper
@@ -21,8 +23,6 @@ import me.bmax.apatch.util.RootIo
 import me.bmax.apatch.util.Version
 import me.bmax.apatch.util.getRootShell
 import me.bmax.apatch.util.rootShellForResult
-import me.zhanghai.android.appiconloader.coil3.AppIconFetcher
-import me.zhanghai.android.appiconloader.coil3.AppIconKeyer
 import okhttp3.Cache
 import okhttp3.OkHttpClient
 import java.io.File
@@ -43,11 +43,10 @@ class APApplication : Application(), SingletonImageLoader.Factory, Thread.Uncaug
 
     // Initialize Coil
     override fun newImageLoader(context: PlatformContext): ImageLoader {
-        val iconSize = context.resources.getDimensionPixelSize(android.R.dimen.app_icon_size)
         return ImageLoader.Builder(context)
             .components {
                 add(AppIconKeyer())
-                add(AppIconFetcher.Factory(iconSize, false, context))
+                add(AppIconFetcher.Factory(context))
             }
             .build()
     }

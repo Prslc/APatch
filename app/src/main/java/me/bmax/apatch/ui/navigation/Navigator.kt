@@ -2,13 +2,11 @@ package me.bmax.apatch.ui.navigation
 
 import android.content.Intent
 import android.net.Uri
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.navigation.NavHostController
-import kotlinx.coroutines.flow.MutableSharedFlow
 import me.bmax.apatch.ui.page.patch.PatchMode
+import me.bmax.apatch.util.ModuleParser
 
 val LocalNavigator = staticCompositionLocalOf<Navigator> {
     error("NavController not provided")
@@ -16,23 +14,14 @@ val LocalNavigator = staticCompositionLocalOf<Navigator> {
 
 @Stable
 class Navigator(val navController: NavHostController) {
-    private val intentEvents = MutableSharedFlow<Intent>(extraBufferCapacity = 64)
-
-    fun onNewIntent(intent: Intent) {
-        intentEvents.tryEmit(intent)
-    }
-
-    @Composable
-    fun HandleGlobalIntents() {
-        LaunchedEffect(Unit) {
-            intentEvents.collect { intent ->
-                performNavigation(intent)
+    fun onNewIntent(intent: Intent, acceptsModuleActionShortcuts: Boolean) {
+        if (intent.getStringExtra("shortcut_type") == "module_action") {
+            val moduleId = intent.getStringExtra("module_id") ?: return
+            if (acceptsModuleActionShortcuts && ModuleParser.isValidModuleId(moduleId)) {
+                navigateToExecuteAction(moduleId)
             }
+            return
         }
-    }
-
-    private fun performNavigation(intent: Intent) {
-        val type = intent.getStringExtra("shortcut_type")
 
         val uri: Uri? = intent.data
             ?: if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
@@ -42,23 +31,7 @@ class Navigator(val navController: NavHostController) {
                 intent.getParcelableArrayListExtra<Uri>("uris")?.firstOrNull()
             }
 
-        when {
-            type == "module_action" -> {
-                val moduleId = intent.getStringExtra("module_id") ?: return
-                navigateToExecuteAction(moduleId)
-            }
-
-            uri != null -> {
-                navController.navigate(InstallPreviewRoute(uri.toString()))
-            }
-
-            else -> {}
-        }
-
-        // clean
-        intent.data = null
-        intent.removeExtra("shortcut_type")
-        intent.removeExtra("uris")
+        if (uri != null) navController.navigate(InstallPreviewRoute(uri.toString()))
     }
 
     private var _switchToTabHandler: ((Int) -> Unit)? = null

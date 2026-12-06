@@ -32,7 +32,6 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 @Composable
 fun NavGraph() {
     val navigator = LocalNavigator.current
-    navigator.HandleGlobalIntents()
 
     Surface(
         modifier = Modifier.fillMaxSize(),

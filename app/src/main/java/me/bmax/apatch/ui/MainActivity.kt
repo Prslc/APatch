@@ -22,7 +22,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.compose.rememberNavController
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.launch
 import me.bmax.apatch.ui.navigation.LocalNavigator
 import me.bmax.apatch.ui.navigation.NavGraph
 import me.bmax.apatch.ui.navigation.Navigator
@@ -30,14 +36,15 @@ import me.bmax.apatch.ui.page.theme.pageScale
 import me.bmax.apatch.ui.theme.APatchAppTheme
 import me.bmax.apatch.ui.theme.AppThemeSettings
 import me.bmax.apatch.ui.theme.blurEnabled
+import me.bmax.apatch.util.Shortcut
 import me.bmax.apatch.util.ui.applyAppLocale
 
 
-class MainActivity : ComponentActivity() {
+open class MainActivity : ComponentActivity() {
 
+    protected open val acceptsModuleActionShortcuts = false
     private var isLoading = true
-    private var navigatorInstance: Navigator? = null
-    private var pendingIntent: Intent? = null
+    private val incomingIntents = Channel<Intent>(Channel.BUFFERED)
 
     override fun attachBaseContext(newBase: android.content.Context) {
         super.attachBaseContext(applyAppLocale(newBase))
@@ -45,20 +52,20 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        pendingIntent = intent
-    }
-
-    override fun onResume() {
-        super.onResume()
-        pendingIntent?.let {
-            pendingIntent = null
-            navigatorInstance?.onNewIntent(it)
-        }
+        lifecycleScope.launch { incomingIntents.send(intent) }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen().setKeepOnScreenCondition { isLoading }
         super.onCreate(savedInstanceState)
+        if (savedInstanceState == null) {
+            incomingIntents.trySend(intent)
+            if (!acceptsModuleActionShortcuts) {
+                val context = applicationContext
+                lifecycleScope.launch(Dispatchers.IO) { Shortcut.migrateModuleActionShortcuts(context) }
+            }
+        }
+        setIntent(Intent())
 
         // Apply persisted page scale and blur preference immediately
         // instead of waiting for ThemeViewModel (only created when the
@@ -70,7 +77,6 @@ class MainActivity : ComponentActivity() {
         setContent {
             val navController = rememberNavController()
             val navigator = remember { Navigator(navController) }
-            navigatorInstance = navigator
 
             val context = LocalActivity.current ?: this
             val prefs = context.getSharedPreferences("config", MODE_PRIVATE)
@@ -153,11 +159,21 @@ class MainActivity : ComponentActivity() {
                 ) {
                     CompositionLocalProvider(LocalNavigator provides navigator) {
                         NavGraph()
-                        LaunchedEffect(Unit) { navigator.onNewIntent(intent) }
+                        LaunchedEffect(navigator) {
+                            lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                                for (incomingIntent in incomingIntents) {
+                                    navigator.onNewIntent(incomingIntent, acceptsModuleActionShortcuts)
+                                }
+                            }
+                        }
                     }
                 }
             }
         }
         isLoading = false
     }
+}
+
+class ModuleActionShortcutActivity : MainActivity() {
+    override val acceptsModuleActionShortcuts = true
 }

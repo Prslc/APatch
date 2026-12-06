@@ -6,7 +6,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlin.time.Duration.Companion.milliseconds
+import kotlinx.coroutines.job
 
 /**
  * Accumulates line-oriented process output and publishes a snapshot at most once per
@@ -22,55 +22,48 @@ class LogBuffer(
     private var lastEmitAt = 0L
     private var pendingJob: Job? = null
 
-    fun append(line: String) {
-        var snapshot: String? = null
-        synchronized(this) {
-            builder.append(line).append('\n')
-            trimLocked()
+    fun append(line: String) = synchronized(this) {
+        builder.append(line).append('\n')
+        trimLocked()
 
-            val now = SystemClock.elapsedRealtime()
-            if (now - lastEmitAt >= intervalMs) {
-                lastEmitAt = now
-                snapshot = builder.toString()
-            } else if (pendingJob?.isActive != true) {
-                pendingJob = scope.launch(Dispatchers.Default) {
-                    delay(intervalMs.milliseconds)
-                    emit()
+        val remaining = intervalMs - (SystemClock.elapsedRealtime() - lastEmitAt)
+        if (remaining <= 0) {
+            publishLocked()
+        } else if (pendingJob == null) {
+            pendingJob = scope.launch(Dispatchers.Default) {
+                delay(remaining)
+                synchronized(this@LogBuffer) {
+                    if (pendingJob === coroutineContext.job) {
+                        pendingJob = null
+                        publishLocked()
+                    }
                 }
             }
         }
-        snapshot?.let(onSnapshot)
     }
 
     /** Clears the buffer and appends [line] in a single immediate update. */
-    fun clearAndAppend(line: String) {
-        synchronized(this) {
-            builder.clear()
-            if (line.isNotEmpty()) {
-                builder.append(line).append('\n')
-            }
+    fun clearAndAppend(line: String) = synchronized(this) {
+        builder.clear()
+        if (line.isNotEmpty()) {
+            builder.append(line).append('\n')
+            trimLocked()
         }
-        emit()
+        publishLocked()
     }
 
-    fun clear() {
-        synchronized(this) {
-            builder.clear()
-        }
-        emit()
-    }
+    fun clear() = clearAndAppend("")
 
     fun snapshot(): String = synchronized(this) { builder.toString() }
 
     /** Publishes the latest buffer immediately; call when the process finishes. */
-    fun flush() = emit()
+    fun flush() = synchronized(this) { publishLocked() }
 
-    private fun emit() {
-        val snapshot = synchronized(this) {
-            lastEmitAt = SystemClock.elapsedRealtime()
-            builder.toString()
-        }
-        onSnapshot(snapshot)
+    private fun publishLocked() {
+        pendingJob?.cancel()
+        pendingJob = null
+        lastEmitAt = SystemClock.elapsedRealtime()
+        onSnapshot(builder.toString())
     }
 
     private fun trimLocked() {
