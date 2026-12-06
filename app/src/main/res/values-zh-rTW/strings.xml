@@ -71,6 +71,8 @@
     <string name="apm_failed_to_disable">無法停用「%s」模組</string>
     <string name="home_click_to_install">點擊以開始安裝</string>
     <string name="home_selinux_status_unknown">未知</string>
+    <string name="module_info_unknown">未知</string>
+    <string name="module_error_preview">無法讀取模組預覽</string>
     <string name="home_selinux_status_permissive">允許執行</string>
     <string name="home_need_update">已有新版本可供使用</string>
     <string name="home_selinux_status">SELinux 狀態</string>

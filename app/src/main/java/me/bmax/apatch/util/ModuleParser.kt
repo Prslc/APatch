@@ -5,6 +5,7 @@ import android.content.Context
 import android.net.Uri
 import androidx.annotation.StringRes
 import androidx.compose.runtime.Immutable
+import kotlinx.coroutines.CancellationException
 import me.bmax.apatch.R
 import org.apache.commons.compress.archivers.zip.ZipArchiveEntry
 import org.apache.commons.compress.archivers.zip.ZipFile
@@ -18,7 +19,7 @@ data class ParsedModuleInfo(
     val id: String,
     val name: String,
     val version: String,
-    val versionCode: Int,
+    val versionCode: Int?,
     val author: String,
     val description: String,
     val icon: ByteArray? = null
@@ -30,7 +31,7 @@ data class InstallPreview(
     val id: String = "",
     val name: String = "",
     val version: String = "",
-    val versionCode: Int = 0,
+    val versionCode: Int? = null,
     val author: String = "",
     val description: String = "",
     val icon: ByteArray? = null,
@@ -67,14 +68,16 @@ object ModuleParser {
 
                 val properties = readProperties(zip, propEntry)
 
-                finalizeParsedInfo(properties, readIcon(zip, properties))
+                finalizeParsedInfo(properties, zip)
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(e)
         }
     }
 
-    private fun finalizeParsedInfo(properties: Properties, iconBytes: ByteArray?): Result<ParsedModuleInfo> {
+    private fun finalizeParsedInfo(properties: Properties, zip: ZipFile): Result<ParsedModuleInfo> {
         val id = properties.getProperty("id")?.trim()
         if (id.isNullOrEmpty()) return Result.failure(ModuleParseException(R.string.module_error_missing_id))
         if (!isValidModuleId(id)) {
@@ -84,12 +87,12 @@ object ModuleParser {
         return Result.success(
             ParsedModuleInfo(
                 id = id,
-                name = properties.getProperty("name").trim(),
-                version = properties.getProperty("version").trim(),
-                versionCode = properties.getProperty("versionCode").trim().toInt(),
-                author = properties.getProperty("author").trim(),
-                description = properties.getProperty("description").trim(),
-                icon = iconBytes
+                name = properties.getProperty("name").orEmpty().trim(),
+                version = properties.getProperty("version").orEmpty().trim(),
+                versionCode = properties.getProperty("versionCode")?.trim()?.toIntOrNull(),
+                author = properties.getProperty("author").orEmpty().trim(),
+                description = properties.getProperty("description").orEmpty().trim(),
+                icon = readIcon(zip, properties)
             )
         )
     }
@@ -101,9 +104,16 @@ object ModuleParser {
     private fun readIcon(zip: ZipFile, properties: Properties): ByteArray? {
         val actionIconPath = properties.getProperty("actionIcon")?.trim()
         val webuiIconPath = properties.getProperty("webuiIcon")?.trim()
-        for (path in listOfNotNull(actionIconPath, webuiIconPath, "icon.png")) {
-            val entry = zip.getEntry(path) ?: continue
-            return readEntry(zip, entry)
+        for (path in listOfNotNull(actionIconPath, webuiIconPath, "icon.png").distinct()) {
+            if (path.isBlank()) continue
+            try {
+                val entry = zip.getEntry(path) ?: continue
+                if (!entry.isDirectory) return readEntry(zip, entry)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // An unreadable icon can fall back to the next entry or the default icon.
+            }
         }
         return null
     }
@@ -128,7 +138,14 @@ object ModuleParser {
 
     @SuppressLint("StringFormatInvalid")
     fun getModuleInstallPreview(context: Context, uri: Uri): InstallPreview {
-        val fileName = getFileNameFromUri(context, uri) ?: uri.lastPathSegment ?: "Unknown"
+        val displayName = try {
+            getFileNameFromUri(context, uri)?.takeIf { it.isNotBlank() }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        }
+        val fileName = displayName ?: uri.lastPathSegment.orEmpty()
 
         return parse(context, uri).fold(
             onSuccess = { info ->
@@ -147,7 +164,8 @@ object ModuleParser {
                 val reason = if (exception is ModuleParseException) {
                     exception.getMessage(context)
                 } else {
-                    exception.message ?: "unknown error"
+                    exception.message?.takeIf { it.isNotBlank() }
+                        ?: context.getString(R.string.module_error_preview)
                 }
                 InstallPreview(fileName = fileName, errorMessage = reason)
             }

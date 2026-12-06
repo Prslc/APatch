@@ -26,8 +26,8 @@ fun ModuleInstallDialog(
     val context = LocalContext.current
     val loadingDialog = rememberLoadingDialog()
 
-    var previewData by remember { mutableStateOf<InstallPreview?>(null) }
-    var moduleIcon by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
+    var previewData by remember(uri) { mutableStateOf<InstallPreview?>(null) }
+    var moduleIcon by remember(uri) { mutableStateOf<android.graphics.Bitmap?>(null) }
 
     LaunchedEffect(uri) {
         val preview = loadingDialog.withLoading {
@@ -37,9 +37,7 @@ fun ModuleInstallDialog(
         }
 
         moduleIcon = withContext(Dispatchers.Default) {
-            preview.icon?.let { bytes ->
-                BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
-            }
+            preview.icon?.let(::decodePreviewIcon)
         }
         previewData = preview
     }
@@ -59,5 +57,22 @@ fun ModuleInstallDialog(
                 onConfirm = { onConfirm(uri) }
             )
         }
+    }
+}
+
+private fun decodePreviewIcon(bytes: ByteArray): android.graphics.Bitmap? {
+    val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    return try {
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
+        if (options.outWidth <= 0 || options.outHeight <= 0) return null
+
+        val maxDimension = maxOf(options.outWidth, options.outHeight)
+        var sampleSize = 1
+        while (maxDimension / sampleSize > 512) sampleSize *= 2
+        options.inJustDecodeBounds = false
+        options.inSampleSize = sampleSize
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
+    } catch (_: IllegalArgumentException) {
+        null
     }
 }

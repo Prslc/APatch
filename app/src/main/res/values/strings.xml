@@ -208,10 +208,12 @@
     <string name="module_info_author">Author:</string>
     <string name="module_info_license">License:</string>
     <string name="module_info_description">Description:</string>
+    <string name="module_info_unknown">Unknown</string>
     <string name="module_install_prompt_with_name">The following modules will be installed: %1$s</string>
     <string name="module_error_no_prop">module.prop not found in zip root</string>
     <string name="module_error_open_zip">Failed to open zip file from URI</string>
     <string name="module_error_invalid_zip">Invalid zip file format</string>
+    <string name="module_error_preview">Unable to read module preview</string>
     <string name="module_error_prop_too_large">module.prop is too large (&gt; 1MiB)</string>
     <string name="module_error_missing_id">module.prop is missing required field \'id\'</string>
     <string name="module_error_invalid_id">Module ID \'%s\' is invalid</string>

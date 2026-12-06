@@ -41,6 +41,7 @@ fun ModuleInstallDialogMiuix(
     onDismiss: () -> Unit,
     onConfirm: () -> Unit
 ) {
+    val unknown = stringResource(R.string.module_info_unknown)
     WindowDialog(
         show = true,
         title = stringResource(R.string.apm),
@@ -78,7 +79,7 @@ fun ModuleInstallDialogMiuix(
             Spacer(Modifier.height(16.dp))
 
             Text(
-                text = data.name,
+                text = data.name.ifBlank { data.fileName.ifBlank { unknown } },
                 style = MiuixTheme.textStyles.title4,
                 color = colorScheme.onSurface,
                 fontWeight = FontWeight(550),
@@ -86,7 +87,7 @@ fun ModuleInstallDialogMiuix(
             )
 
             Text(
-                text = data.id,
+                text = data.id.ifBlank { unknown },
                 style = MiuixTheme.textStyles.body1,
                 color = colorScheme.onSurfaceVariantSummary,
                 textAlign = TextAlign.Center
@@ -100,22 +101,22 @@ fun ModuleInstallDialogMiuix(
             ) {
                 InfoItemMiuix(
                     label = stringResource(R.string.module_info_author),
-                    value = data.author
+                    value = data.author.ifBlank { unknown }
                 )
                 InfoItemMiuix(
                     label = stringResource(R.string.module_info_version),
-                    value = data.version
+                    value = data.version.ifBlank { unknown }
                 )
                 InfoItemMiuix(
                     label = stringResource(R.string.module_info_version_code),
-                    value = data.versionCode.toString()
+                    value = data.versionCode?.toString() ?: unknown
                 )
             }
 
             Spacer(Modifier.height(16.dp))
 
             Text(
-                text = data.description,
+                text = data.description.ifBlank { unknown },
                 style = MiuixTheme.textStyles.body2,
                 color = colorScheme.onSurface,
                 modifier = Modifier

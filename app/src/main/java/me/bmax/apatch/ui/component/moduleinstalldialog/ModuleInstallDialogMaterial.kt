@@ -44,6 +44,7 @@ fun ModuleInstallDialogMaterial(
     onDismiss: () -> Unit,
     onConfirm: () -> Unit
 ) {
+    val unknown = stringResource(R.string.module_info_unknown)
     BasicAlertDialog(
         onDismissRequest = onDismiss
     ) {
@@ -84,7 +85,7 @@ fun ModuleInstallDialogMaterial(
                 Spacer(Modifier.height(16.dp))
 
                 Text(
-                    text = data.name,
+                    text = data.name.ifBlank { data.fileName.ifBlank { unknown } },
                     style = MaterialTheme.typography.titleLarge,
                     color = MaterialTheme.colorScheme.onSurface,
                     fontWeight = FontWeight(550),
@@ -92,7 +93,7 @@ fun ModuleInstallDialogMaterial(
                 )
 
                 Text(
-                    text = data.id,
+                    text = data.id.ifBlank { unknown },
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center
@@ -113,21 +114,21 @@ fun ModuleInstallDialogMaterial(
                     ) {
                         InfoItemMaterial(
                             label = stringResource(R.string.module_info_author),
-                            value = data.author
+                            value = data.author.ifBlank { unknown }
                         )
                         InfoItemMaterial(
                             label = stringResource(R.string.module_info_version),
-                            value = data.version
+                            value = data.version.ifBlank { unknown }
                         )
                         InfoItemMaterial(
                             label = stringResource(R.string.module_info_version_code),
-                            value = data.versionCode.toString()
+                            value = data.versionCode?.toString() ?: unknown
                         )
 
                         androidx.compose.material3.HorizontalDivider()
 
                         Text(
-                            text = data.description,
+                            text = data.description.ifBlank { unknown },
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurface,
                         )

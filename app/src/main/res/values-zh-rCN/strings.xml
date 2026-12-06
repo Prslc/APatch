@@ -301,10 +301,12 @@
     <string name="module_info_author">作者:</string>
     <string name="module_info_license">许可证:</string>
     <string name="module_info_description">模块描述:</string>
+    <string name="module_info_unknown">未知</string>
     <string name="module_install_prompt_with_name">将安装以下模块：%1$s</string>
     <string name="module_error_no_prop">没有在zip文件根目录中找到 module.prop 文件</string>
     <string name="module_error_open_zip">从 URI 中打开 zip 文件失败</string>
     <string name="module_error_invalid_zip">无效的 zip 文件</string>
+    <string name="module_error_preview">无法读取模块预览</string>
     <string name="module_error_prop_too_large">module.prop 文件过大 (&gt; 1MiB)</string>
     <string name="module_error_missing_id">module.prop 缺少字段 \'id\'</string>
     <string name="module_error_invalid_id">模块 ID \'%s\' 无效</string>
