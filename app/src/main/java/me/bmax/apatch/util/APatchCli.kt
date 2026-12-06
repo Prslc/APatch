@@ -13,6 +13,7 @@ import android.provider.OpenableColumns
 import android.system.Os
 import android.util.Base64
 import android.util.Log
+import com.topjohnwu.superuser.NoShellException
 import com.topjohnwu.superuser.Shell
 import com.topjohnwu.superuser.internal.MainShell
 import com.topjohnwu.superuser.io.SuFile
@@ -48,11 +49,21 @@ class RootShellInitializer : Shell.Initializer() {
 /**
  * @param globalMnt Whether to use global mount namespace.
  * @param asMain Whether to register as the global main shell.
+ * @param requireRoot Whether to accept only a live root shell.
  */
-private fun createShell(globalMnt: Boolean, asMain: Boolean): Shell {
+private fun createShell(globalMnt: Boolean, asMain: Boolean, requireRoot: Boolean = false): Shell {
     Shell.enableVerboseLogging = BuildConfig.DEBUG
     val builder = Shell.Builder.create()
         .setInitializers(RootShellInitializer::class.java)
+
+    fun buildShell(): Shell {
+        val shell = builder.build()
+        if (requireRoot && (!shell.isRoot || !shell.isAlive)) {
+            shell.close()
+            throw NoShellException("Root shell is not available")
+        }
+        return shell
+    }
 
     val shell = try {
         // KernelPatch supercall is the primary root channel; the truncate
@@ -68,7 +79,7 @@ private fun createShell(globalMnt: Boolean, asMain: Boolean): Shell {
                 "-Z", APApplication.MAGISK_SCONTEXT
             )
         }
-        builder.build()
+        buildShell()
     } catch (e: Throwable) {
         Log.e(TAG, "truncate su failed: ", e)
         try {
@@ -77,9 +88,10 @@ private fun createShell(globalMnt: Boolean, asMain: Boolean): Shell {
             } else {
                 builder.setCommands("su")
             }
-            builder.build()
+            buildShell()
         } catch (e2: Throwable) {
             Log.e(TAG, "su failed: ", e2)
+            if (requireRoot) throw e2
             builder.setCommands("sh")
             builder.build()
         }
@@ -89,8 +101,10 @@ private fun createShell(globalMnt: Boolean, asMain: Boolean): Shell {
     return shell
 }
 
-/** Create a temporary root shell. */
-fun createRootShell(globalMnt: Boolean = false): Shell = createShell(globalMnt, asMain = false)
+/** Create a temporary shell, falling back to ordinary sh unless [requireRoot] is set. */
+@JvmOverloads
+fun createRootShell(globalMnt: Boolean = false, requireRoot: Boolean = false): Shell =
+    createShell(globalMnt, asMain = false, requireRoot = requireRoot)
 
 /** Create and register the global main shell. */
 private fun createMainRootShell(): Shell = createShell(globalMnt = false, asMain = true)
