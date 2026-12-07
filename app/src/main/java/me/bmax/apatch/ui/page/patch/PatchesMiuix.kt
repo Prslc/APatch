@@ -371,10 +371,7 @@ private fun BottomButtons(
         modifier = Modifier
             .fillMaxWidth()
             .background(colorScheme.surface.copy(alpha = 0.95f))
-            .windowInsetsPadding(
-                WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
-            )
-            .padding(horizontal = 16.dp, vertical = 10.dp)
+            .patchBottomBarPadding()
     ) {
 
         when {

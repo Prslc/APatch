@@ -404,10 +404,7 @@ private fun BottomButtonsMaterial(
         modifier = Modifier
             .fillMaxWidth()
             .background(MaterialTheme.colorScheme.surfaceContainer)
-            .windowInsetsPadding(
-                WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
-            )
-            .padding(horizontal = 16.dp, vertical = 10.dp)
+            .patchBottomBarPadding()
     ) {
         when {
             uiState.isPatching -> {
