@@ -18,7 +18,7 @@ import me.bmax.apatch.data.repository.SettingsRepository
 import me.bmax.apatch.data.repository.SettingsRepositoryImpl
 import me.bmax.apatch.data.repository.SuRepository
 import me.bmax.apatch.data.repository.SuRepositoryImpl
-import me.bmax.apatch.ui.page.home.ModuleCountsRefresher
+import me.bmax.apatch.data.repository.ModuleCountsRepository
 import java.text.Collator
 import java.util.Locale
 
@@ -167,7 +167,7 @@ class SuperUserViewModel(
 
             suRepo.changeConfig(newConfig)
             AppRepository.updateLocalConfig(app.uid, newConfig)
-            ModuleCountsRefresher.requestRefresh()
+            ModuleCountsRepository.requestRefresh()
         }
     }
 

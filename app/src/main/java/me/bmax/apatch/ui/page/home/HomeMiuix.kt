@@ -42,6 +42,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.launch
 import me.bmax.apatch.APApplication
 import me.bmax.apatch.R
+import me.bmax.apatch.data.repository.ModuleCountsRepository
 import me.bmax.apatch.util.RebootMode
 import me.bmax.apatch.apApp
 import me.bmax.apatch.ui.component.bottombar.BottomBarDestination
@@ -89,6 +90,7 @@ fun HomeScreenMiuix(
     val backdrop = if (isCurrentPage) rememberBlurBackdrop() else null
 
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val moduleCounts by ModuleCountsRepository.counts.collectAsStateWithLifecycle()
 
     val availablePages = rememberAvailablePages()
     val checkUpdate = rememberCheckUpdate()
@@ -139,8 +141,8 @@ fun HomeScreenMiuix(
                     KStatusCard(
                         kpState = uiState.kpState,
                         apState = uiState.apState,
-                        apmCount = uiState.apmCount,
-                        kpmCount = uiState.kpmCount,
+                        apmCount = moduleCounts.apmCount,
+                        kpmCount = moduleCounts.kpmCount,
                         isPermissive = isPermissive,
                         isJailbreak = uiState.isJailbreak,
                         onApmClick = {

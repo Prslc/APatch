@@ -1,6 +1,10 @@
 package me.bmax.apatch.data.repository
 
+import kotlinx.coroutines.flow.StateFlow
+
 interface SettingsRepository {
+    val navigationBadgesEnabled: StateFlow<Boolean>
+    fun setNavigationBadgesEnabled(enabled: Boolean)
     fun getBoolean(key: String, default: Boolean): Boolean
     fun getInt(key: String, default: Int): Int
     fun getFloat(key: String, default: Float): Float

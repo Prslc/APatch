@@ -17,6 +17,7 @@ import androidx.compose.material.icons.filled.BlurOn
 import androidx.compose.material.icons.filled.ZoomIn
 import androidx.compose.material.icons.rounded.Colorize
 import androidx.compose.material.icons.outlined.RadioButtonUnchecked
+import androidx.compose.material.icons.rounded.Pin
 import androidx.compose.material.icons.rounded.RadioButtonChecked
 import androidx.compose.material.icons.rounded.Style
 import androidx.compose.material3.AlertDialog
@@ -182,6 +183,15 @@ fun ThemeScreenMaterial(
                         summary = stringResource(R.string.settings_blur_enabled_summary),
                         checked = state.blurEnabled,
                         onCheckedChange = actions.onSetBlur,
+                    )
+                }
+                item {
+                    SwitchItem(
+                        icon = Icons.Rounded.Pin,
+                        title = stringResource(R.string.settings_navigation_badges),
+                        summary = stringResource(R.string.settings_navigation_badges_summary),
+                        checked = state.navigationBadgesEnabled,
+                        onCheckedChange = actions.onSetNavigationBadges,
                     )
                 }
                 item {

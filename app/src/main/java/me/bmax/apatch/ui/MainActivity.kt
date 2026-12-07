@@ -23,12 +23,15 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.compose.rememberNavController
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
+import me.bmax.apatch.data.repository.SettingsRepositoryImpl
+import me.bmax.apatch.ui.component.bottombar.LocalNavigationBadgesEnabled
 import me.bmax.apatch.ui.navigation.LocalNavigator
 import me.bmax.apatch.ui.navigation.NavGraph
 import me.bmax.apatch.ui.navigation.Navigator
@@ -100,6 +103,8 @@ open class MainActivity : ComponentActivity() {
                     prefs.getString("ui_mode", "miuix") ?: "miuix"
                 )
             }
+            val navigationBadgesEnabled by SettingsRepositoryImpl.navigationBadgesEnabled
+                .collectAsStateWithLifecycle()
             val keyColor =
                 remember(keyColorInt) { if (keyColorInt == 0) null else Color(keyColorInt) }
 
@@ -157,7 +162,10 @@ open class MainActivity : ComponentActivity() {
                         colorSpec = colorSpec,
                     )
                 ) {
-                    CompositionLocalProvider(LocalNavigator provides navigator) {
+                    CompositionLocalProvider(
+                        LocalNavigator provides navigator,
+                        LocalNavigationBadgesEnabled provides navigationBadgesEnabled,
+                    ) {
                         NavGraph()
                         LaunchedEffect(navigator) {
                             lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {

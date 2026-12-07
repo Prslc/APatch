@@ -69,6 +69,10 @@ class ThemeViewModel(
         _uiState.update { it.copy(blurEnabled = enabled) }
     }
 
+    fun setNavigationBadgesEnabled(enabled: Boolean) {
+        settingsRepo.setNavigationBadgesEnabled(enabled)
+    }
+
     fun setPageScale(scale: Float) {
         settingsRepo.setPageScale(scale)
         pageScale = scale.coerceIn(0.8f, 1.1f)

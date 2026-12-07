@@ -20,7 +20,7 @@ import me.bmax.apatch.data.repository.ApModuleRepository
 import me.bmax.apatch.data.repository.ApModuleRepositoryImpl
 import me.bmax.apatch.data.repository.SettingsRepository
 import me.bmax.apatch.data.repository.SettingsRepositoryImpl
-import me.bmax.apatch.ui.page.home.ModuleCountsRefresher
+import me.bmax.apatch.data.repository.ModuleCountsRepository
 import me.bmax.apatch.util.hasMagisk
 import java.text.Collator
 import java.util.Locale
@@ -182,7 +182,7 @@ class APModuleViewModel(
 
             result.fold(
                 onSuccess = { newList ->
-                    ModuleCountsRefresher.requestRefresh()
+                    ModuleCountsRepository.requestRefresh()
                     _uiState.update {
                         it.copy(
                             modules = newList,

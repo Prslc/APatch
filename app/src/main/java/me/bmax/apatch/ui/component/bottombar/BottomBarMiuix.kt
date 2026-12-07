@@ -15,11 +15,13 @@ import me.bmax.apatch.ui.LocalSelectedPage
 import me.bmax.apatch.ui.navigation.LocalNavigator
 import me.bmax.apatch.ui.theme.blurEffect
 import me.bmax.apatch.ui.theme.getAppBarColor
+import top.yukonga.miuix.kmp.basic.Badge
 import top.yukonga.miuix.kmp.basic.NavigationBar
 import top.yukonga.miuix.kmp.basic.NavigationBarItem
 import top.yukonga.miuix.kmp.basic.NavigationRail
 import top.yukonga.miuix.kmp.basic.NavigationRailItem
 import top.yukonga.miuix.kmp.basic.NavigationRailValue
+import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.rememberNavigationRailState
 import top.yukonga.miuix.kmp.blur.LayerBackdrop
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -49,7 +51,8 @@ fun BottomBarMiuix(backdrop: LayerBackdrop?) {
                 selected = isSelected,
                 onClick = { navigator.switchToTab(index) },
                 icon = if (isSelected) destination.iconSelected else destination.iconNotSelected,
-                label = stringResource(destination.label)
+                label = stringResource(destination.label),
+                badge = navigationBadge(destination),
             )
         }
     }
@@ -74,7 +77,23 @@ fun NavigationRailMiuix(modifier: Modifier = Modifier) {
                 onClick = { navigator.switchToTab(index) },
                 icon = if (isSelected) destination.iconSelected else destination.iconNotSelected,
                 label = stringResource(destination.label),
+                badge = navigationBadge(destination),
             )
+        }
+    }
+}
+
+@Composable
+private fun navigationBadge(destination: BottomBarDestination): (@Composable () -> Unit)? {
+    val count = navigationBadgeCount(destination)
+    if (count <= 0) return null
+
+    return {
+        Badge(
+            containerColor = MiuixTheme.colorScheme.primary,
+            contentColor = MiuixTheme.colorScheme.onPrimary,
+        ) {
+            Text(count.toString())
         }
     }
 }

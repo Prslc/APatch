@@ -15,6 +15,7 @@ import androidx.compose.material.icons.filled.ZoomIn
 import androidx.compose.material.icons.rounded.Colorize
 import androidx.compose.material.icons.rounded.Dashboard
 import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.Pin
 import androidx.compose.material.icons.rounded.Style
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -105,6 +106,13 @@ fun ThemeScreenMiuix(
                         icon = Icons.Filled.BlurOn,
                         checked = state.blurEnabled,
                         onCheckedChange = actions.onSetBlur,
+                    )
+                    SwitchItem(
+                        title = stringResource(R.string.settings_navigation_badges),
+                        summary = stringResource(R.string.settings_navigation_badges_summary),
+                        icon = Icons.Rounded.Pin,
+                        checked = state.navigationBadgesEnabled,
+                        onCheckedChange = actions.onSetNavigationBadges,
                     )
                     DropdownItem(
                         title = stringResource(R.string.settings_theme),

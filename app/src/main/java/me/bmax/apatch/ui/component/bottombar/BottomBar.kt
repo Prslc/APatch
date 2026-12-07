@@ -13,24 +13,31 @@ import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Security
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.Stable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.livedata.observeAsState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.vector.ImageVector
 import me.bmax.apatch.APApplication
 import me.bmax.apatch.R
+import me.bmax.apatch.ui.LocalModuleCounts
 import me.bmax.apatch.ui.LocalUiMode
 import me.bmax.apatch.ui.UiMode
 import top.yukonga.miuix.kmp.blur.LayerBackdrop
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.setValue
 
-@Stable
-class ModuleCounts {
-    var apmCount by mutableIntStateOf(0)
-    var kpmCount by mutableIntStateOf(0)
-    var suCount by mutableIntStateOf(0)
+internal val LocalNavigationBadgesEnabled = compositionLocalOf { true }
+
+@Composable
+internal fun navigationBadgeCount(destination: BottomBarDestination): Int {
+    if (!LocalNavigationBadgesEnabled.current) return 0
+
+    val counts = LocalModuleCounts.current
+    return when (destination) {
+        BottomBarDestination.AModule -> counts.apmCount
+        BottomBarDestination.KModule -> counts.kpmCount
+        BottomBarDestination.SuperUser -> counts.suCount
+        else -> 0
+    }
 }
 
 @Composable

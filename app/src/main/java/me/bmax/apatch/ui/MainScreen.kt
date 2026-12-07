@@ -44,15 +44,17 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold as Material3Scaffold
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlin.math.abs
+import me.bmax.apatch.data.repository.ModuleCounts
+import me.bmax.apatch.data.repository.ModuleCountsRepository
 import me.bmax.apatch.ui.component.snackbar.AppSnackbarHostState
 import me.bmax.apatch.ui.component.bottombar.BottomBar
 import me.bmax.apatch.ui.component.bottombar.BottomBarDestination
-import me.bmax.apatch.ui.component.bottombar.ModuleCounts
 import me.bmax.apatch.ui.component.bottombar.NavigationRailMaterial
 import me.bmax.apatch.ui.component.bottombar.NavigationRailMiuix
 import me.bmax.apatch.ui.component.bottombar.rememberAvailablePages
@@ -95,7 +97,7 @@ fun MainScreen() {
 
     val backdrop = rememberBlurBackdrop(blurEnabled)
     val snackBarHostState = rememberAppSnackbarHostState()
-    val moduleCounts = remember { ModuleCounts() }
+    val moduleCounts by ModuleCountsRepository.counts.collectAsStateWithLifecycle()
     val contentReady = rememberContentReady()
     val settledPage by remember { derivedStateOf { mainPagerState.pagerState.settledPage } }
 
@@ -177,7 +179,7 @@ fun MainScreen() {
                         BottomBarDestination.Home -> HomeScreen(
                             modifier = pageModifier,
                             bottomPadding =  bottomPadding,
-                            isCurrentPage = isCurrentPage
+                            isCurrentPage = isCurrentPage,
                         )
 
                         BottomBarDestination.KModule -> KPModuleScreen(

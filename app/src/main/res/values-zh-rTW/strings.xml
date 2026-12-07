@@ -11,6 +11,8 @@
     <string name="reboot">重新啟動</string>
     <string name="home">首頁</string>
     <string name="settings">設定</string>
+    <string name="settings_navigation_badges">導覽角標</string>
+    <string name="settings_navigation_badges_summary">在導覽圖示上顯示模組和超級使用者數量</string>
     <string name="reboot_bootloader">重新啟動至 Bootloader</string>
     <string name="apm_reboot_to_apply">重新啟動以應用變更</string>
     <string name="kpm_unload_confirm">確定要刪除「%s」模組嗎？</string>

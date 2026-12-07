@@ -24,7 +24,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
-import me.bmax.apatch.ui.LocalModuleCounts
 import me.bmax.apatch.ui.LocalSelectedPage
 import me.bmax.apatch.ui.navigation.LocalNavigator
 import me.bmax.apatch.ui.theme.getMaterial3AppBarColor
@@ -104,13 +103,7 @@ fun NavigationRailMaterial() {
 
 @Composable
 private fun DestinationIcon(destination: BottomBarDestination, selected: Boolean) {
-    val moduleCounts = LocalModuleCounts.current
-    val count = when (destination) {
-        BottomBarDestination.AModule -> moduleCounts.apmCount
-        BottomBarDestination.KModule -> moduleCounts.kpmCount
-        BottomBarDestination.SuperUser -> moduleCounts.suCount
-        else -> 0
-    }
+    val count = navigationBadgeCount(destination)
     BadgedBox(
         badge = {
             if (count > 0) {

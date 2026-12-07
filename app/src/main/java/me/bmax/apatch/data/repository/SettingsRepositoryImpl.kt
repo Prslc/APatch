@@ -3,6 +3,8 @@ package me.bmax.apatch.data.repository
 import android.content.SharedPreferences
 import android.util.Log
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
 import me.bmax.apatch.APApplication
 import me.bmax.apatch.Natives
@@ -15,8 +17,26 @@ import com.topjohnwu.superuser.ShellUtils
 
 object SettingsRepositoryImpl : SettingsRepository {
     private const val TAG = "SettingsRepo"
+    private const val NAVIGATION_BADGES_ENABLED = "navigation_badges_enabled"
 
     private val prefs: SharedPreferences = APApplication.sharedPreferences
+    private val _navigationBadgesEnabled =
+        MutableStateFlow(prefs.getBoolean(NAVIGATION_BADGES_ENABLED, true))
+    override val navigationBadgesEnabled = _navigationBadgesEnabled.asStateFlow()
+
+    private val preferencesListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        if (key == NAVIGATION_BADGES_ENABLED || key == null) {
+            _navigationBadgesEnabled.value = prefs.getBoolean(NAVIGATION_BADGES_ENABLED, true)
+        }
+    }
+
+    init {
+        prefs.registerOnSharedPreferenceChangeListener(preferencesListener)
+    }
+
+    override fun setNavigationBadgesEnabled(enabled: Boolean) {
+        setBoolean(NAVIGATION_BADGES_ENABLED, enabled)
+    }
 
     override fun getBoolean(key: String, default: Boolean): Boolean = prefs.getBoolean(key, default)
     override fun getInt(key: String, default: Int): Int = prefs.getInt(key, default)

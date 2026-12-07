@@ -314,6 +314,8 @@
     <string name="setting_reset_su_path_summary">自定义超级用户二进制文件的路径</string>
     <string name="settings_blur_enabled">启用模糊效果</string>
     <string name="settings_blur_enabled_summary">在页面上应用背景模糊效果</string>
+    <string name="settings_navigation_badges">导航角标</string>
+    <string name="settings_navigation_badges_summary">在导航图标上显示模块和超级用户数量</string>
     <string name="settings_page_scale">页面缩放</string>
     <string name="settings_page_scale_summary">调整界面的显示大小</string>
     <string name="apm_shortcut_title">创建快捷方式</string>

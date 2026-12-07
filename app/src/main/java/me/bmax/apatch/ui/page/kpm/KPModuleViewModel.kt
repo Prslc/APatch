@@ -20,7 +20,7 @@ import kotlinx.coroutines.withContext
 import me.bmax.apatch.Natives
 import me.bmax.apatch.data.repository.KPModuleRepository
 import me.bmax.apatch.data.repository.KPModuleRepositoryImpl
-import me.bmax.apatch.ui.page.home.ModuleCountsRefresher
+import me.bmax.apatch.data.repository.ModuleCountsRepository
 import me.bmax.apatch.util.HanziToPinyin
 import me.bmax.apatch.util.ModuleRepo
 import java.text.Collator
@@ -103,7 +103,7 @@ class KPModuleViewModel(
                 }
             }
             .sortedWith(nameComparator)
-        ModuleCountsRefresher.requestRefresh()
+        ModuleCountsRepository.requestRefresh()
         _uiState.update {
             it.copy(modules = modules, hasLoaded = true, error = null).withVisibleModules()
         }

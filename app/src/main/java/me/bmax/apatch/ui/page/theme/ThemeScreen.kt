@@ -12,6 +12,7 @@ import com.materialkolor.PaletteStyle
 import com.materialkolor.dynamiccolor.ColorSpec
 import me.bmax.apatch.ui.LocalUiMode
 import me.bmax.apatch.ui.UiMode
+import me.bmax.apatch.ui.component.bottombar.LocalNavigationBadgesEnabled
 import me.bmax.apatch.ui.navigation.LocalNavigator
 import me.bmax.apatch.ui.page.settings.PageScaleDialogMaterial
 import me.bmax.apatch.ui.page.settings.PageScaleDialogMiuix
@@ -33,6 +34,7 @@ fun ThemeScreen(viewModel: ThemeViewModel = viewModel()) {
         paletteStyleIndex = paletteIndex,
         colorSpecIndex = colorSpecIndex,
         blurEnabled = uiState.blurEnabled,
+        navigationBadgesEnabled = LocalNavigationBadgesEnabled.current,
     )
 
     val currentOnBack by rememberUpdatedState(dropUnlessResumed { navigator.popBackStack() })
@@ -46,6 +48,7 @@ fun ThemeScreen(viewModel: ThemeViewModel = viewModel()) {
             onSetColorSpec = viewModel::setColorSpec,
             onSetPageScale = viewModel::setPageScale,
             onSetBlur = viewModel::setBlurEnabled,
+            onSetNavigationBadges = viewModel::setNavigationBadgesEnabled,
         )
     }
 
@@ -71,6 +74,7 @@ data class ThemeUiState(
     val paletteStyleIndex: Int,
     val colorSpecIndex: Int,
     val blurEnabled: Boolean,
+    val navigationBadgesEnabled: Boolean,
 )
 
 @Immutable
@@ -83,4 +87,5 @@ class ThemeScreenActions(
     val onSetColorSpec: (Int) -> Unit,
     val onSetPageScale: (Float) -> Unit,
     val onSetBlur: (Boolean) -> Unit,
+    val onSetNavigationBadges: (Boolean) -> Unit,
 )
