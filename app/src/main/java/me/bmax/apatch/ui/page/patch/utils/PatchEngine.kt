@@ -7,7 +7,6 @@ import android.system.Os
 import android.util.Log
 import com.topjohnwu.superuser.Shell
 import com.topjohnwu.superuser.ShellUtils
-import com.topjohnwu.superuser.io.SuFile
 import com.topjohnwu.superuser.nio.ExtendedFile
 import com.topjohnwu.superuser.nio.FileSystemManager
 import kotlinx.coroutines.Dispatchers
@@ -25,6 +24,7 @@ import me.bmax.apatch.util.dataDir
 import me.bmax.apatch.util.inputStream
 import me.bmax.apatch.util.shellForResult
 import me.bmax.apatch.util.streamShellOutput
+import me.bmax.apatch.util.suFile
 import me.bmax.apatch.util.writeTo
 import org.ini4j.Ini
 import java.io.ByteArrayOutputStream
@@ -49,7 +49,7 @@ class PatchEngine(
         patchDir.deleteRecursively()
         patchDir.mkdirs()
 
-        val execs = listOf("libkptools.so", "libbusybox.so", "libkpatch.so", "libbootctl.so")
+        val execs = listOf("libkptools.so", "libbusybox.so", "libbootctl.so")
         val info = apApp.applicationInfo
         val libs = File(info.nativeLibraryDir).listFiles { _, name -> execs.contains(name) } ?: emptyArray()
 
@@ -378,18 +378,18 @@ class PatchEngine(
     // Move the ori.img backup to /data/adb/ap, where doUnpatch reads it.
     private fun migrateOriImage() {
         runCatching {
-            val dstDir = SuFile("$dataDir/adb/ap/")
+            val dstDir = shell.suFile("$dataDir/adb/ap/")
             if (!dstDir.exists()) dstDir.mkdirs()
 
             val sources = mutableListOf(patchDir.getChildFile("ori.img"))
             // Legacy locations: older versions left backups in per-user dirs.
-            SuFile("$dataDir/user").listFiles()?.forEach { userDir ->
-                sources.add(SuFile(userDir, "me.bmax.apatch/patch/ori.img"))
+            shell.suFile("$dataDir/user").listFiles()?.forEach { userDir ->
+                sources.add(shell.suFile("${userDir.path}/me.bmax.apatch/patch/ori.img"))
             }
 
             for (src in sources) {
                 if (!src.exists()) continue
-                val dst = SuFile(dstDir, "ori.img")
+                val dst = dstDir.getChildFile("ori.img")
                 src.newInputStream().use { input ->
                     dst.newOutputStream(false).use { output -> input.copyTo(output) }
                 }

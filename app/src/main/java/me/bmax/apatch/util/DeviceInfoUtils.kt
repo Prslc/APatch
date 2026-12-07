@@ -3,13 +3,12 @@ package me.bmax.apatch.util
 import android.os.Build
 import android.util.Log
 
-fun getSELinuxStatus(): String {
-    val shell = getRootShell()
+fun getSELinuxStatus(): String = withRootShell {
     val list = ArrayList<String>()
-    val result = shell.newJob().add("getenforce").to(list, list).exec()
+    val result = newJob().add("getenforce").to(list, list).exec()
     val output = result.out.joinToString("\n").trim()
 
-    return if (result.isSuccess) output
+    if (result.isSuccess) output
     else if (output.endsWith("Permission denied")) "Enforcing"
     else "Unknown"
 }

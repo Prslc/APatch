@@ -12,12 +12,12 @@ import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import com.topjohnwu.superuser.CallbackList
 import me.bmax.apatch.ui.CrashHandleActivity
-import me.bmax.apatch.util.APatchCli
 import me.bmax.apatch.util.APatchKeyHelper
 import me.bmax.apatch.util.RootIo
 import me.bmax.apatch.util.SuUnavailableException
 import me.bmax.apatch.util.Version
-import me.bmax.apatch.util.getRootShell
+import me.bmax.apatch.util.RootShells
+import me.bmax.apatch.util.withRootShell
 import me.bmax.apatch.util.rootShellForResult
 import okhttp3.Cache
 import okhttp3.OkHttpClient
@@ -110,8 +110,7 @@ class APApplication : Application(), Thread.UncaughtExceptionHandler {
                 "rm -rf $APATCH_VERSION_PATH",
             )
 
-            val shell = getRootShell()
-            shell.newJob().add(*cmds).to(logCallback, logCallback).exec()
+            withRootShell { newJob().add(*cmds).to(logCallback, logCallback).exec() }
 
             Log.d(TAG, "APatch uninstalled...")
             if (_kpStateLiveData.value == State.UNKNOWN_STATE) {
@@ -162,11 +161,10 @@ class APApplication : Application(), Thread.UncaughtExceptionHandler {
                 "${nativeDir}/libmagiskpolicy.so --magisk --live",
             )
 
-            val shell = getRootShell()
-            shell.newJob().add(*cmds).to(logCallback, logCallback).exec()
+            withRootShell { newJob().add(*cmds).to(logCallback, logCallback).exec() }
 
             // clear shell cache
-            APatchCli.refresh()
+            RootShells.invalidate()
 
             Log.d(TAG, "APatch installed...")
             _apStateLiveData.postValue(State.ANDROIDPATCH_INSTALLED)
@@ -192,7 +190,7 @@ class APApplication : Application(), Thread.UncaughtExceptionHandler {
 
                 thread {
                     // Never elevate this thread with Natives.su(): Version checks invoke
-                    // createRootShell()/getRootShell() and create app files, which would make
+                    // createRootShell()/withRootShell() and create app files, which would make
                     // libsu's pooled Shell.EXECUTOR threads (and cache/main.jar) permanently
                     // uid=0 and later break RootService with EACCES on non-root pool threads.
                     val needReboot = try {

@@ -265,15 +265,6 @@ registerDownloadTask(
     project = project
 )
 
-// Compat kp version less than 0.10.7
-// TODO: Remove in future
-registerDownloadTask(
-    taskName = "downloadCompatKpatch",
-    srcUrl = "https://github.com/bmax121/KernelPatch/releases/download/0.10.7/kpatch-android",
-    destPath = "${project.projectDir}/libs/arm64-v8a/libkpatch.so",
-    project = project
-)
-
 // Jailbreak mode: download KernelPatch ko for every supported kernel KMI and
 // package them into the APK assets so the app can load the matching one.
 val jailbreakKmis = listOf(
@@ -312,7 +303,6 @@ tasks.register<Copy>("mergeScripts") {
 tasks.getByName("preBuild").dependsOn(
     "downloadKpimg",
     "downloadKptools",
-    "downloadCompatKpatch",
     "downloadJailbreakKo",
     "mergeScripts",
 )

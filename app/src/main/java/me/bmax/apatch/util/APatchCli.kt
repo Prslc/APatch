@@ -10,14 +10,9 @@ import android.provider.OpenableColumns
 import android.system.Os
 import android.util.Log
 import com.topjohnwu.superuser.CallbackList
-import com.topjohnwu.superuser.NoShellException
 import com.topjohnwu.superuser.Shell
 import com.topjohnwu.superuser.ShellUtils
-import com.topjohnwu.superuser.internal.MainShell
-import com.topjohnwu.superuser.io.SuFile
 import me.bmax.apatch.APApplication
-import me.bmax.apatch.APApplication.Companion.SUPERCMD
-import me.bmax.apatch.BuildConfig
 import me.bmax.apatch.R
 import me.bmax.apatch.apApp
 import me.bmax.apatch.ui.navigation.MODULE_TYPE
@@ -25,10 +20,6 @@ import java.io.File
 import java.util.Properties
 
 private const val TAG = "APatchCli"
-
-private fun getKPatchPath(): String {
-    return apApp.applicationInfo.nativeLibraryDir + File.separator + "libkpatch.so"
-}
 
 /** Reboot destinations offered by the reboot menus. */
 enum class RebootMode(val labelRes: Int, val reason: String) {
@@ -43,170 +34,16 @@ enum class RebootMode(val labelRes: Int, val reason: String) {
 val dataDir: String
     get() = Environment.getDataDirectory().absolutePath
 
-class RootShellInitializer : Shell.Initializer() {
-    override fun onInit(context: Context, shell: Shell): Boolean {
-        shell.newJob().add("export PATH=\$PATH:/system_ext/bin:/vendor/bin").exec()
-        return true
-    }
-}
-
 @JvmOverloads
-fun createRootShell(globalMnt: Boolean = false, requireRoot: Boolean = false): Shell {
-    Shell.enableVerboseLogging = BuildConfig.DEBUG
-    val builder = Shell.Builder.create().setInitializers(RootShellInitializer::class.java)
-    fun buildShell(vararg command: String): Shell {
-        val shell = builder.build(*command)
-        if (requireRoot && (!shell.isRoot || !shell.isAlive)) {
-            shell.close()
-            throw NoShellException("Root shell is not available")
-        }
-        return shell
-    }
-
-    return try {
-        buildShell(
-            SUPERCMD, APApplication.superKey, "-Z", APApplication.MAGISK_SCONTEXT
-        )
-    } catch (e: Throwable) {
-        Log.e(TAG, "su failed: ", e)
-        return try {
-            Log.e(TAG, "retry compat kpatch su")
-            if (globalMnt) {
-                buildShell(
-                    getKPatchPath(), APApplication.superKey, "su", "-Z", APApplication.MAGISK_SCONTEXT, "--mount-master"
-                )
-            }else{
-                buildShell(
-                    getKPatchPath(), APApplication.superKey, "su", "-Z", APApplication.MAGISK_SCONTEXT
-                )
-            }
-        } catch (e: Throwable) {
-            Log.e(TAG, "retry kpatch su failed: ", e)
-            return try {
-                Log.e(TAG, "retry su: ", e)
-                if (globalMnt) {
-                    buildShell("su","-mm")
-                }else{
-                    buildShell("su")
-                }
-            } catch (e: Throwable) {
-                Log.e(TAG, "retry su failed: ", e)
-                if (requireRoot) throw e
-                return buildShell("sh")
-            }
-        }
-    }
-}
-
-private fun createMainRootShell() : Shell {
-    val builder = Shell.Builder.create()
-        .setInitializers(RootShellInitializer::class.java)
-    val shell = try {
-        builder.build(SUPERCMD, APApplication.superKey, "-Z", APApplication.MAGISK_SCONTEXT)
-    } catch (e: Throwable) {
-        Log.e(TAG, "su failed: ", e)
-        builder.setCommands(getKPatchPath(), APApplication.superKey, "su", "-Z", APApplication.MAGISK_SCONTEXT)
-        try {
-            builder.build()
-        } catch (e: Throwable) {
-            Log.e(TAG, "retry kpatch su failed: ", e)
-            builder.setCommands("su")
-            try {
-                builder.build()
-            } catch (e: Throwable) {
-                Log.e(TAG, "retry su failed: ", e)
-                builder.setCommands("sh")
-                builder.build()
-            }
-        }
-    }
-
-    MainShell.setBuilder(builder)
-    return shell
-}
-
-object APatchCli {
-    @Volatile
-    var SHELL: Shell = createMainRootShell()
-    val GLOBAL_MNT_SHELL: Shell = createRootShell(true)
-
-    // Serialized so a reader can never observe the half-reset MainShell (private
-    // fields cleared via reflection) between the reset and the SHELL swap.
-    @Synchronized
-    fun refresh() {
-        val tmp = SHELL
-
-        val clazz = MainShell::class.java // reset MainShell
-        clazz.getDeclaredField("isInitMain").apply {
-            isAccessible = true
-            setBoolean(null, false)
-            isAccessible = false
-        }
-
-        clazz.getDeclaredField("mainShell").apply {
-            isAccessible = true
-            @Suppress("UNCHECKED_CAST")
-            val arr = get(null) as Array<Any?>
-            arr[0] = null
-            isAccessible = false
-        }
-
-        clazz.getDeclaredField("mainBuilder").apply {
-            isAccessible = true
-            set(null, null)
-            isAccessible = false
-        }
-
-        SHELL = createMainRootShell()
-        tmp.close()
-    }
-}
-
-fun getRootShell(globalMnt: Boolean = false): Shell {
-
-    return if (globalMnt) APatchCli.GLOBAL_MNT_SHELL else {
-        APatchCli.SHELL
-    }
-}
+fun createRootShell(globalMnt: Boolean = false, requireRoot: Boolean = false): Shell =
+    RootShells.create(globalMnt, requireRoot)
 
 inline fun <T> withNewRootShell(
     globalMnt: Boolean = false,
     block: Shell.() -> T
-): T {
-    return createRootShell(globalMnt).use(block)
-}
+): T = createRootShell(globalMnt).use(block)
 
-fun rootAvailable(): Boolean {
-    val shell = getRootShell()
-    return shell.isRoot
-}
-
-fun tryGetRootShell(): Shell {
-    Shell.enableVerboseLogging = BuildConfig.DEBUG
-    val builder = Shell.Builder.create()
-    return try {
-        builder.build(
-            SUPERCMD, APApplication.superKey, "-Z", APApplication.MAGISK_SCONTEXT
-        )
-    } catch (e: Throwable) {
-        Log.e(TAG, "su failed: ", e)
-        return try {
-            Log.e(TAG, "retry compat kpatch su")
-            builder.build(
-                getKPatchPath(), APApplication.superKey, "su", "-Z", APApplication.MAGISK_SCONTEXT
-            )
-        } catch (e: Throwable) {
-            Log.e(TAG, "retry kpatch su failed: ", e)
-            return try {
-                Log.e(TAG, "retry su: ", e)
-                builder.build("su")
-            } catch (e: Throwable) {
-                Log.e(TAG, "retry su failed: ", e)
-                builder.build("sh")
-            }
-        }
-    }
-}
+fun rootAvailable(): Boolean = withRootShell { isRoot }
 
 fun shellForResult(shell: Shell, vararg cmds: String): Shell.Result {
     val out = ArrayList<String>()
@@ -217,7 +54,7 @@ fun shellForResult(shell: Shell, vararg cmds: String): Shell.Result {
 fun rootShellForResult(vararg cmds: String): Shell.Result {
     val out = ArrayList<String>()
     val err = ArrayList<String>()
-    return getRootShell().newJob().add(*cmds).to(out, err).exec()
+    return withRootShell { newJob().add(*cmds).to(out, err).exec() }
 }
 
 fun execApd(args: String, newShell: Boolean = false): Boolean {
@@ -226,15 +63,13 @@ fun execApd(args: String, newShell: Boolean = false): Boolean {
             ShellUtils.fastCmdResult(this, "${APApplication.APD_PATH} $args")
         }
     } else {
-        ShellUtils.fastCmdResult(getRootShell(), "${APApplication.APD_PATH} $args")
+        withRootShell { ShellUtils.fastCmdResult(this, "${APApplication.APD_PATH} $args") }
     }
 }
 
-fun listModules(): String {
-    val shell = getRootShell()
-    val out =
-        shell.newJob().add("${APApplication.APD_PATH} module list").to(ArrayList(), null).exec().out
-    return out.joinToString("\n").ifBlank { "[]" }
+fun listModules(): String = withRootShell {
+    val out = newJob().add("${APApplication.APD_PATH} module list").to(ArrayList(), null).exec().out
+    out.joinToString("\n").ifBlank { "[]" }
 }
 
 // Devices patched via PATCH_ONLY and flashed manually (e.g. fastboot) never go
@@ -254,23 +89,18 @@ fun hasMetaModule(): Boolean {
 }
 
 fun getMetaModuleImplement(): String {
-    try {
-        val metaModuleProp = SuFile.open("/data/adb/metamodule/module.prop")
-        if (!metaModuleProp.isFile) {
-            Log.i(TAG, "Meta module implement: None")
-            return "None"
+    val name = runCatching {
+        withRootShell {
+            val metaModuleProp = openSuFile("/data/adb/metamodule/module.prop")
+            if (!metaModuleProp.isFile) return@withRootShell "None"
+
+            val prop = Properties()
+            metaModuleProp.newInputStream().use { prop.load(it) }
+            prop.getProperty("name") ?: "None"
         }
-
-        val prop = Properties()
-        metaModuleProp.newInputStream().use { prop.load(it) }
-
-        val name = prop.getProperty("name")
-        Log.i(TAG, "Meta module implement: $name")
-        return name
-    } catch (t : Throwable) {
-        Log.i(TAG, "Meta module implement: None")
-        return "None"
-    }
+    }.getOrDefault("None")
+    Log.i(TAG, "Meta module implement: $name")
+    return name
 }
 
 fun toggleModule(id: String, enable: Boolean): Boolean {
@@ -324,13 +154,12 @@ fun installModule(
         }
     }
 
-    val shell = getRootShell()
-
     var result = false
     if(type == MODULE_TYPE.APM) {
         val cmd = "${APApplication.APD_PATH} module install ${file.absolutePath}"
-        result = shell.newJob().add(cmd).to(stdoutCallback, stderrCallback)
-                .exec().isSuccess
+        result = withRootShell {
+            newJob().add(cmd).to(stdoutCallback, stderrCallback).exec().isSuccess
+        }
     } else {
 //            ZipUtils.
     }
@@ -372,17 +201,18 @@ fun reboot(reason: String = "") {
         softReboot()
         return
     }
-    if (reason == "recovery") {
-        // KEYCODE_POWER = 26, hide incorrect "Factory data reset" message
-        getRootShell().newJob().add("/system/bin/input keyevent 26").exec()
+    withRootShell {
+        if (reason == "recovery") {
+            // KEYCODE_POWER = 26, hide incorrect "Factory data reset" message
+            newJob().add("/system/bin/input keyevent 26").exec()
+        }
+        newJob().add("/system/bin/svc power reboot $reason || /system/bin/reboot $reason").exec()
     }
-    getRootShell().newJob()
-        .add("/system/bin/svc power reboot $reason || /system/bin/reboot $reason").exec()
 }
 
 /** Soft reboot: restart the Android framework while keeping runtime-loaded modules. */
 fun softReboot() {
-    getRootShell().newJob().add("${APApplication.APD_PATH} soft-reboot").exec()
+    withRootShell { newJob().add("${APApplication.APD_PATH} soft-reboot").exec() }
 }
 
 /**
@@ -462,29 +292,14 @@ fun isSELinuxPermissive(): Boolean {
 }
 
 /** Whether jailbreak mode is active (the ko has been loaded and a marker written). */
-fun isJailbreakMode(): Boolean {
-    return runCatching { SuFile(APApplication.JAILBREAK_FILE).exists() }.getOrDefault(false)
-}
+fun isJailbreakMode(): Boolean = runCatching {
+    withRootShell { suFile(APApplication.JAILBREAK_FILE).exists() }
+}.getOrDefault(false)
 
-fun hasMagisk(): Boolean {
-    val shell = getRootShell()
-    val result = shell.newJob().add("nsenter --mount=/proc/1/ns/mnt which magisk").exec()
+fun hasMagisk(): Boolean = withRootShell {
+    val result = newJob().add("nsenter --mount=/proc/1/ns/mnt which magisk").exec()
     Log.i(TAG, "has magisk: ${result.isSuccess}")
-    return result.isSuccess
-}
-
-fun isGlobalNamespaceEnabled(): Boolean {
-    val shell = getRootShell()
-    val result = ShellUtils.fastCmd(shell, "cat ${APApplication.GLOBAL_NAMESPACE_FILE}")
-    Log.i(TAG, "is global namespace enabled: $result")
-    return result == "1"
-}
-
-fun setGlobalNamespaceEnabled(value: String) {
-    getRootShell().newJob().add("echo $value > ${APApplication.GLOBAL_NAMESPACE_FILE}")
-        .submit { result ->
-            Log.i(TAG, "setGlobalNamespaceEnabled result: ${result.isSuccess} [${result.out}]")
-        }
+    result.isSuccess
 }
 
 fun getFileNameFromUri(context: Context, uri: Uri): String? {
@@ -505,18 +320,17 @@ fun getFileNameFromUri(context: Context, uri: Uri): String? {
  * distinguish "no modules" from "could not load"; a failed shell must not look like an
  * empty list, otherwise the UI silently stops retrying.
  */
-fun listModuleJson(): String {
-    val shell = getRootShell()
+fun listModuleJson(): String = withRootShell {
     val out = ArrayList<String>()
     val err = ArrayList<String>()
-    val result = shell.newJob()
+    val result = newJob()
         .add("${APApplication.APD_PATH} module list")
         .to(out, err)
         .exec()
     check(result.isSuccess) {
         "apd module list failed (${result.code}): ${err.joinToString("\n").ifBlank { "no output" }}"
     }
-    return out.joinToString("\n").ifBlank { "[]" }
+    out.joinToString("\n").ifBlank { "[]" }
 }
 
 /**
