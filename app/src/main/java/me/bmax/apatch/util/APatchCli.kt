@@ -13,16 +13,13 @@ import android.provider.OpenableColumns
 import android.system.Os
 import android.util.Base64
 import android.util.Log
-import com.topjohnwu.superuser.NoShellException
 import com.topjohnwu.superuser.Shell
-import com.topjohnwu.superuser.internal.MainShell
-import com.topjohnwu.superuser.io.SuFile
 import me.bmax.apatch.APApplication
-import me.bmax.apatch.BuildConfig
 import me.bmax.apatch.R
 import me.bmax.apatch.apApp
 import java.io.File
 import java.security.MessageDigest
+import java.util.Properties
 
 private const val TAG = "APatchCli"
 
@@ -39,129 +36,16 @@ enum class RebootMode(val labelRes: Int, val reason: String) {
 val dataDir: String
     get() = Environment.getDataDirectory().absolutePath
 
-class RootShellInitializer : Shell.Initializer() {
-    override fun onInit(context: Context, shell: Shell): Boolean {
-        shell.newJob().add("""export PATH=${'$'}PATH:/system_ext/bin:/vendor/bin""").exec()
-        return true
-    }
-}
-
-/**
- * @param globalMnt Whether to use global mount namespace.
- * @param asMain Whether to register as the global main shell.
- * @param requireRoot Whether to accept only a live root shell.
- */
-private fun createShell(globalMnt: Boolean, asMain: Boolean, requireRoot: Boolean = false): Shell {
-    Shell.enableVerboseLogging = BuildConfig.DEBUG
-    val builder = Shell.Builder.create()
-        .setInitializers(RootShellInitializer::class.java)
-
-    fun buildShell(): Shell {
-        val shell = builder.build()
-        if (requireRoot && (!shell.isRoot || !shell.isAlive)) {
-            shell.close()
-            throw NoShellException("Root shell is not available")
-        }
-        return shell
-    }
-
-    val shell = try {
-        // KernelPatch supercall is the primary root channel; the truncate
-        // binary is hooked by the kernel to raise to the magisk context.
-        if (globalMnt) {
-            builder.setCommands(
-                APApplication.SUPERCMD, APApplication.superKey,
-                "-Z", APApplication.MAGISK_SCONTEXT, "--mount-master"
-            )
-        } else {
-            builder.setCommands(
-                APApplication.SUPERCMD, APApplication.superKey,
-                "-Z", APApplication.MAGISK_SCONTEXT
-            )
-        }
-        buildShell()
-    } catch (e: Throwable) {
-        Log.e(TAG, "truncate su failed: ", e)
-        try {
-            if (globalMnt) {
-                builder.setCommands("su", "-M")
-            } else {
-                builder.setCommands("su")
-            }
-            buildShell()
-        } catch (e2: Throwable) {
-            Log.e(TAG, "su failed: ", e2)
-            if (requireRoot) throw e2
-            builder.setCommands("sh")
-            builder.build()
-        }
-    }
-
-    if (asMain) MainShell.setBuilder(builder)
-    return shell
-}
-
-/** Create a temporary shell, falling back to ordinary sh unless [requireRoot] is set. */
 @JvmOverloads
 fun createRootShell(globalMnt: Boolean = false, requireRoot: Boolean = false): Shell =
-    createShell(globalMnt, asMain = false, requireRoot = requireRoot)
-
-/** Create and register the global main shell. */
-private fun createMainRootShell(): Shell = createShell(globalMnt = false, asMain = true)
-
-/** Quick root shell for logging or diagnostics. */
-fun tryGetRootShell(): Shell = createShell(globalMnt = false, asMain = false)
-
-object APatchCli {
-    @Volatile
-    var SHELL: Shell = createMainRootShell()
-    val GLOBAL_MNT_SHELL: Shell = createRootShell(true)
-    @Synchronized
-    fun refresh() {
-        val tmp = SHELL
-
-        val clazz = MainShell::class.java // reset MainShell
-        clazz.getDeclaredField("isInitMain").apply {
-            isAccessible = true
-            setBoolean(null, false)
-            isAccessible = false
-        }
-
-        clazz.getDeclaredField("mainShell").apply {
-            isAccessible = true
-            @Suppress("UNCHECKED_CAST")
-            val arr = get(null) as Array<Any?>
-            arr[0] = null
-            isAccessible = false
-        }
-
-        clazz.getDeclaredField("mainBuilder").apply {
-            isAccessible = true
-            set(null, null)
-            isAccessible = false
-        }
-
-        SHELL = createMainRootShell()
-        tmp.close()
-    }
-}
+    RootShells.create(globalMnt, requireRoot)
 
 inline fun <T> withNewRootShell(
     globalMnt: Boolean = false,
     block: Shell.() -> T
 ): T = createRootShell(globalMnt).use(block)
 
-fun getRootShell(globalMnt: Boolean = false): Shell {
-
-    return if (globalMnt) APatchCli.GLOBAL_MNT_SHELL else {
-        APatchCli.SHELL
-    }
-}
-
-fun rootAvailable(): Boolean {
-    val shell = getRootShell()
-    return shell.isRoot
-}
+fun rootAvailable(): Boolean = withRootShell { isRoot }
 
 fun shellForResult(shell: Shell, vararg cmds: String): Shell.Result {
     val out = ArrayList<String>()
@@ -172,29 +56,44 @@ fun shellForResult(shell: Shell, vararg cmds: String): Shell.Result {
 fun rootShellForResult(vararg cmds: String): Shell.Result {
     val out = ArrayList<String>()
     val err = ArrayList<String>()
-    return getRootShell().newJob().add(*cmds).to(out, err).exec()
+    return withRootShell { newJob().add(*cmds).to(out, err).exec() }
 }
 
-internal fun hasMetaModule(): Boolean =
-    SuFile.open("/data/adb/metamodule/module.prop").isFile
+fun hasMetaModule(): Boolean {
+    return getMetaModuleImplement() != "None"
+}
+
+fun getMetaModuleImplement(): String {
+    val name = runCatching {
+        withRootShell {
+            val metaModuleProp = openSuFile("/data/adb/metamodule/module.prop")
+            if (!metaModuleProp.isFile) return@withRootShell "None"
+
+            val prop = Properties()
+            metaModuleProp.newInputStream().use { prop.load(it) }
+            prop.getProperty("name") ?: "None"
+        }
+    }.getOrDefault("None")
+    Log.i(TAG, "Meta module implement: $name")
+    return name
+}
 
 /**
  * Lists installed system modules as JSON. Throws when the command fails so callers can
  * distinguish "no modules" from "could not load"; a failed shell must not look like an
  * empty list, otherwise the UI silently stops retrying.
  */
-fun listModuleJson(): String {
-    val shell = getRootShell()
+fun listModuleJson(): String = withRootShell {
     val out = ArrayList<String>()
     val err = ArrayList<String>()
-    val result = shell.newJob()
+    val result = newJob()
         .add("${APApplication.APD_PATH} module list")
         .to(out, err)
         .exec()
     check(result.isSuccess) {
         "apd module list failed (${result.code}): ${err.joinToString("\n").ifBlank { "no output" }}"
     }
-    return out.joinToString("\n").ifBlank { "[]" }
+    out.joinToString("\n").ifBlank { "[]" }
 }
 
 /** Move a stock boot backup left by a manual-flash install to /data/adb/ap. */
@@ -228,18 +127,19 @@ fun reboot(mode: RebootMode = RebootMode.NORMAL) {
         softReboot()
         return
     }
-    val shell = getRootShell()
-    val job = shell.newJob()
-    if (mode == RebootMode.RECOVERY) {
-        job.add("/system/bin/input keyevent 26")
+    withRootShell {
+        val job = newJob()
+        if (mode == RebootMode.RECOVERY) {
+            job.add("/system/bin/input keyevent 26")
+        }
+        job.add("/system/bin/svc power reboot ${mode.reason} || /system/bin/reboot ${mode.reason}")
+        job.exec()
     }
-    job.add("/system/bin/svc power reboot ${mode.reason} || /system/bin/reboot ${mode.reason}")
-    job.exec()
 }
 
 /** Soft reboot: restart the Android framework while keeping runtime-loaded modules. */
 fun softReboot() {
-    getRootShell().newJob().add("${APApplication.APD_PATH} soft-reboot").exec()
+    withRootShell { newJob().add("${APApplication.APD_PATH} soft-reboot").exec() }
 }
 
 /**
@@ -323,23 +223,15 @@ fun installJailbreak(): Boolean {
     }
 }
 
-/**
- * Whether jailbreak mode is active (the ko has been loaded and a marker written).
- * Permissive SELinux is a prerequisite for jailbreak.
- */
-fun isJailbreakMode(): Boolean {
-    return runCatching {
-        val file = SuFile(APApplication.JAILBREAK_FILE)
-        file.shell = getRootShell()
-        file.exists()
-    }.getOrDefault(false)
-}
+/** Whether jailbreak mode is active (the ko has been loaded and a marker written). */
+fun isJailbreakMode(): Boolean = runCatching {
+    withRootShell { suFile(APApplication.JAILBREAK_FILE).exists() }
+}.getOrDefault(false)
 
-fun hasMagisk(): Boolean {
-    val shell = getRootShell()
-    val result = shell.newJob().add("nsenter --mount=/proc/1/ns/mnt which magisk").exec()
+fun hasMagisk(): Boolean = withRootShell {
+    val result = newJob().add("nsenter --mount=/proc/1/ns/mnt which magisk").exec()
     Log.i(TAG, "has magisk: ${result.isSuccess}")
-    return result.isSuccess
+    result.isSuccess
 }
 
 fun getFileNameFromUri(context: Context, uri: Uri): String? {

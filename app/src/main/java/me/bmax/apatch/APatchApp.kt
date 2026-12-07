@@ -17,12 +17,13 @@ import com.topjohnwu.superuser.CallbackList
 import me.bmax.apatch.ui.AppIconFetcher
 import me.bmax.apatch.ui.AppIconKeyer
 import me.bmax.apatch.ui.CrashHandleActivity
-import me.bmax.apatch.util.APatchCli
 import me.bmax.apatch.util.APatchKeyHelper
 import me.bmax.apatch.util.RootIo
+import me.bmax.apatch.util.RootShells
+import me.bmax.apatch.util.SuUnavailableException
 import me.bmax.apatch.util.Version
-import me.bmax.apatch.util.getRootShell
 import me.bmax.apatch.util.rootShellForResult
+import me.bmax.apatch.util.withRootShell
 import okhttp3.Cache
 import okhttp3.OkHttpClient
 import java.io.File
@@ -122,7 +123,7 @@ class APApplication : Application(), SingletonImageLoader.Factory, Thread.Uncaug
                     "rm -rf $APATCH_VERSION_PATH",
                 )
 
-                getRootShell().newJob().add(*cmds).to(logCallback, logCallback).exec()
+                withRootShell { newJob().add(*cmds).to(logCallback, logCallback).exec() }
 
                 Log.d(TAG, "APatch uninstalled...")
                 if (_kpStateLiveData.value == State.UNKNOWN_STATE) {
@@ -176,10 +177,8 @@ class APApplication : Application(), SingletonImageLoader.Factory, Thread.Uncaug
                 "${nativeDir}/libmagiskpolicy.so --magisk --live",
                 )
 
-                getRootShell().newJob().add(*cmds).to(logCallback, logCallback).exec()
-
-                // clear shell cache
-                APatchCli.refresh()
+                withRootShell { newJob().add(*cmds).to(logCallback, logCallback).exec() }
+                RootShells.invalidate()
 
                 Log.d(TAG, "APatch installed...")
                 _apStateLiveData.postValue(State.ANDROIDPATCH_INSTALLED)
@@ -205,64 +204,62 @@ class APApplication : Application(), SingletonImageLoader.Factory, Thread.Uncaug
                 if (!ready) return
 
                 thread {
-                    // Best effort: a failure here must not reach the crash handler.
-                    try {
-                        // KernelPatch version
-                        //val buildV = Version.buildKPVUInt()
-                        //val installedV = Version.installedKPVUInt()
-                        //use build time to check update
-                        val buildV = Version.getKpImg()
-                        val installedV = Version.installedKPTime()
-
-
-                        Log.d(TAG, "kp installed version: ${installedV}, build version: $buildV")
-
-                        // use != instead of > to enable downgrade,
-                        if (buildV != installedV) {
-                            _kpStateLiveData.postValue(State.KERNELPATCH_NEED_UPDATE)
-                        }
-                        Log.d(TAG, "kp state: " + _kpStateLiveData.value)
-
-                        // Root-only files are read on RootIo's throwaway thread; the rest of
-                        // this block issues supercalls, which need the app uid as caller.
-                        val needReboot = runCatching {
-                            RootIo.withRootBlocking { File(NEED_REBOOT_FILE).exists() }
-                        }.onFailure {
-                            Log.w(TAG, "Failed to read $NEED_REBOOT_FILE", it)
-                        }.getOrDefault(false)
-                        if (needReboot) {
-                            _kpStateLiveData.postValue(State.KERNELPATCH_NEED_REBOOT)
-                        }
-                        Log.d(TAG, "kp state: " + _kpStateLiveData.value)
-
-                        // AndroidPatch version
-                        val mgv = Version.getManagerVersion().second
-                        val installedApdVInt = Version.installedApdVUInt()
-                        Log.d(TAG, "manager version: $mgv, installed apd version: $installedApdVInt")
-
-                        if (Version.installedApdVInt > 0) {
-                            _apStateLiveData.postValue(State.ANDROIDPATCH_INSTALLED)
-                        }
-
-                        if (Version.installedApdVInt > 0 && mgv.toInt() != Version.installedApdVInt) {
-                            _apStateLiveData.postValue(State.ANDROIDPATCH_NEED_UPDATE)
-                            // su path
-                            val suPath = runCatching {
-                                RootIo.withRootBlocking {
-                                    File(SU_PATH_FILE).takeIf { it.exists() }?.readText()?.trim().orEmpty()
-                                }
-                            }.onFailure {
-                                Log.w(TAG, "Failed to read $SU_PATH_FILE", it)
-                            }.getOrDefault("")
-                            if (suPath.isNotEmpty() && Natives.suPath() != suPath) {
-                                Log.d(TAG, "su path: $suPath")
-                                Natives.resetSuPath(suPath)
-                            }
-                        }
-                        Log.d(TAG, "ap state: " + _apStateLiveData.value)
-                    } catch (e: Exception) {
-                        Log.e(TAG, "Startup probe failed", e)
+                    // Never elevate this thread with Natives.su(): Version checks invoke
+                    // createRootShell()/withRootShell() and create app files, which would make
+                    // libsu's pooled Shell.EXECUTOR threads (and cache/main.jar) permanently
+                    // uid=0 and later break RootService with EACCES on non-root pool threads.
+                    val needReboot = try {
+                        RootIo.withRootBlocking { File(NEED_REBOOT_FILE).exists() }
+                    } catch (_: SuUnavailableException) {
+                        Log.e(TAG, "Native.su failed")
+                        return@thread
                     }
+
+                    // KernelPatch version
+                    //val buildV = Version.buildKPVUInt()
+                    //val installedV = Version.installedKPVUInt()
+                    //use build time to check update
+                    val buildV = Version.getKpImg()
+                    val installedV = Version.installedKPTime()
+
+
+                    Log.d(TAG, "kp installed version: ${installedV}, build version: $buildV")
+
+                    // use != instead of > to enable downgrade,
+                    if (buildV != installedV) {
+                        _kpStateLiveData.postValue(State.KERNELPATCH_NEED_UPDATE)
+                    }
+                    Log.d(TAG, "kp state: " + _kpStateLiveData.value)
+
+                    if (needReboot) {
+                        _kpStateLiveData.postValue(State.KERNELPATCH_NEED_REBOOT)
+                    }
+                    Log.d(TAG, "kp state: " + _kpStateLiveData.value)
+
+                    // AndroidPatch version
+                    val mgv = Version.getManagerVersion().second
+                    val installedApdVInt = Version.installedApdVUInt()
+                    Log.d(TAG, "manager version: $mgv, installed apd version: $installedApdVInt")
+
+                    if (Version.installedApdVInt > 0) {
+                        _apStateLiveData.postValue(State.ANDROIDPATCH_INSTALLED)
+                    }
+
+                    if (Version.installedApdVInt > 0 && mgv.toInt() != Version.installedApdVInt) {
+                        _apStateLiveData.postValue(State.ANDROIDPATCH_NEED_UPDATE)
+                        // su path
+                        val suPath = runCatching {
+                            RootIo.withRootBlocking {
+                                File(SU_PATH_FILE).takeIf { it.exists() }
+                                    ?.readLines()?.firstOrNull()?.trim()
+                            }
+                        }.getOrNull()
+                        if (!suPath.isNullOrEmpty() && Natives.suPath() != suPath) {
+                            Log.d(TAG, "su path: $suPath")
+                            Natives.resetSuPath(suPath)
+                        }
+                    }
+                    Log.d(TAG, "ap state: " + _apStateLiveData.value)
 
                     return@thread
                 }

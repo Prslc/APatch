@@ -16,7 +16,6 @@ import androidx.core.content.pm.ShortcutManagerCompat
 import androidx.core.graphics.drawable.IconCompat
 import androidx.core.graphics.scale
 import androidx.core.net.toUri
-import com.topjohnwu.superuser.io.SuFile
 import com.topjohnwu.superuser.io.SuFileInputStream
 import me.bmax.apatch.R
 import me.bmax.apatch.ui.MainActivity
@@ -219,11 +218,10 @@ object Shortcut {
             val rawBitmap = if (uri.scheme.equals("su", ignoreCase = true)) {
                 val path = uri.path ?: ""
                 if (path.isNotBlank()) {
-                    val shell = getRootShell(true)
-                    val suFile = SuFile(path)
-                    suFile.shell = shell
-                    SuFileInputStream.open(suFile).use { input ->
-                        BitmapFactory.decodeStream(input)
+                    withRootShell(globalMnt = true) {
+                        SuFileInputStream.open(suFile(path)).use { input ->
+                            BitmapFactory.decodeStream(input)
+                        }
                     }
                 } else null
             } else {
@@ -385,8 +383,7 @@ object Shortcut {
         val pkg = context.applicationContext.packageName
         val cmd = "appops set $pkg 10017 allow"
         return try {
-            val shell = getRootShell()
-            val result = shell.newJob().add(cmd).exec()
+            val result = rootShellForResult(cmd)
             Log.d(TAG, "tryGrantMiuiShortcutPermissionByRoot: cmd=$cmd, code=${result.code}, isSuccess=${result.isSuccess}")
             result.isSuccess
         } catch (t: Throwable) {

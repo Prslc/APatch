@@ -9,8 +9,8 @@ import kotlinx.coroutines.withContext
 import me.bmax.apatch.APApplication
 import me.bmax.apatch.Natives
 import me.bmax.apatch.apApp
-import me.bmax.apatch.util.getRootShell
 import me.bmax.apatch.util.rootShellForResult
+import me.bmax.apatch.util.withRootShell
 import java.io.File
 import androidx.core.content.edit
 import com.topjohnwu.superuser.ShellUtils
@@ -53,10 +53,9 @@ object SettingsRepositoryImpl : SettingsRepository {
     override fun setPageScale(scale: Float) { prefs.edit { putFloat("page_scale", scale.coerceIn(0.8f, 1.1f)) } }
 
     override suspend fun isGlobalNamespaceEnabled(): Boolean = withContext(Dispatchers.IO) {
-        val shell = getRootShell()
-        val result = com.topjohnwu.superuser.ShellUtils.fastCmd(
-            shell, "cat ${APApplication.GLOBAL_NAMESPACE_FILE}"
-        )
+        val result = withRootShell {
+            ShellUtils.fastCmd(this, "cat ${APApplication.GLOBAL_NAMESPACE_FILE}")
+        }
         Log.i(TAG, "is global namespace enabled: $result")
         result == "1"
     }
@@ -64,9 +63,7 @@ object SettingsRepositoryImpl : SettingsRepository {
     override suspend fun setGlobalNamespaceEnabled(enabled: Boolean): Boolean =
         withContext(Dispatchers.IO) {
             val value = if (enabled) "1" else "0"
-            val result = getRootShell().newJob()
-                .add("echo $value > ${APApplication.GLOBAL_NAMESPACE_FILE}")
-                .exec()
+            val result = rootShellForResult("echo $value > ${APApplication.GLOBAL_NAMESPACE_FILE}")
             Log.i(TAG, "setGlobalNamespaceEnabled result: ${result.isSuccess}")
             result.isSuccess
         }

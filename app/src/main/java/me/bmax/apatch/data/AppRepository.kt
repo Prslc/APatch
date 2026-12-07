@@ -36,8 +36,8 @@ import me.bmax.apatch.services.RootServices
 import me.bmax.apatch.util.HanziToPinyin
 import me.bmax.apatch.util.PkgConfig
 import me.bmax.apatch.util.RootIo
-import me.bmax.apatch.util.createRootShell
-import me.bmax.apatch.util.getRootShell
+import me.bmax.apatch.util.RootShells
+import me.bmax.apatch.util.withRootShell
 import java.io.File
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicBoolean
@@ -73,6 +73,7 @@ object AppRepository {
     // libsu keeps its pending connection until the root process announces its Binder.
     // This reference and the connection callbacks are confined to the main thread.
     private var pendingRootBinding: RootServiceBinding? = null
+    @Volatile
     private var cachedShellSuspect = false
 
     private var appListScan: Deferred<Result<Unit>>? = null
@@ -107,26 +108,24 @@ object AppRepository {
 
     private suspend fun fetchAppListInternal(): Result<Unit> = fetchMutex.withLock {
         var connection: ServiceConnection? = null
-        var temporaryShell: Shell? = null
         try {
-            val (shell, usingCachedShell) = withContext(Dispatchers.IO) {
-                ensureWritableMainJar()
-                val cached = getRootShell()
-                if (!cachedShellSuspect && cached.isRoot && cached.isAlive) {
-                    cached to true
-                } else {
-                    createRootShell(requireRoot = true).also { temporaryShell = it } to false
-                }
+            withContext(Dispatchers.IO) { ensureWritableMainJar() }
+            val lease = if (cachedShellSuspect) {
+                RootShells.acquireTemporary(requireRoot = true)
+            } else {
+                RootShells.acquire(globalMnt = false, requireRoot = true)
             }
-            val binder = withContext(Dispatchers.Main) {
-                withTimeoutOrNull(ROOT_SERVICE_CONNECT_TIMEOUT_MS) {
-                    connectRootService(shell)?.let { (binder, boundConnection) ->
-                        connection = boundConnection
-                        binder
+            val binder = lease.use {
+                withContext(Dispatchers.Main) {
+                    withTimeoutOrNull(ROOT_SERVICE_CONNECT_TIMEOUT_MS) {
+                        connectRootService(lease)?.let { (binder, boundConnection) ->
+                            connection = boundConnection
+                            binder
+                        }
                     }
                 }
             } ?: run {
-                if (usingCachedShell) cachedShellSuspect = true
+                cachedShellSuspect = true
                 error("Unable to connect to the root service")
             }
             cachedShellSuspect = false
@@ -194,11 +193,6 @@ object AppRepository {
                     runCatching { RootServices.unbind(it) }
                 }
             }
-            temporaryShell?.let {
-                withContext(NonCancellable + Dispatchers.IO) {
-                    runCatching { it.close() }
-                }
-            }
         }
     }
 
@@ -211,7 +205,7 @@ object AppRepository {
         }
     }
 
-    private suspend fun connectRootService(shell: Shell): Pair<IBinder, ServiceConnection>? {
+    private suspend fun connectRootService(lease: RootShells.Lease): Pair<IBinder, ServiceConnection>? {
         val binding = pendingRootBinding ?: RootServiceBinding().also {
             val intent = Intent(apApp, RootServices::class.java)
             it.task = RootServices.bindOrTask(intent, ContextCompat.getMainExecutor(apApp), it)
@@ -221,7 +215,7 @@ object AppRepository {
         binding.waiter = result
         var connected = false
         try {
-            binding.start(shell, result)
+            binding.start(lease, result)
             val binder = result.await() ?: return null
             connected = true
             return binder to binding
@@ -239,20 +233,25 @@ object AppRepository {
         var waiter: CompletableDeferred<IBinder?>? = null
         private val launching = AtomicBoolean()
 
-        fun start(shell: Shell, result: CompletableDeferred<IBinder?>) {
+        fun start(lease: RootShells.Lease, result: CompletableDeferred<IBinder?>) {
             // After a timeout, retry the original task on the next refresh. Registering
             // another connection would only queue it behind libsu's pending launch.
             val launchTask = task ?: return
             if (!launching.compareAndSet(false, true)) return
+            // The startup task may still be running when the Binder wait times out.
+            val taskLease = lease.retain()
             try {
                 Shell.EXECUTOR.execute {
                     val launchResult = runCatching {
-                        if (result.isActive) shell.execTask(launchTask)
+                        taskLease.use {
+                            if (result.isActive) it.shell.execTask(launchTask)
+                        }
                     }
                     launching.set(false)
                     launchResult.exceptionOrNull()?.let { result.completeExceptionally(it) }
                 }
             } catch (e: Exception) {
+                taskLease.close()
                 launching.set(false)
                 throw e
             }
@@ -287,13 +286,18 @@ object AppRepository {
     }
 
     suspend fun stopRootService() {
-        withContext(Dispatchers.Main) {
-            try {
+        try {
+            val task = withContext(Dispatchers.Main) {
                 val intent = Intent(apApp, RootServices::class.java)
-                RootServices.stop(intent)
-            } catch (e: Exception) {
-                Log.e(TAG, "Stop RootService failed", e)
+                RootServices.stopOrTask(intent)
             }
+            if (task != null) withContext(Dispatchers.IO) {
+                withRootShell(requireRoot = true) { execTask(task) }
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.e(TAG, "Stop RootService failed", e)
         }
     }
 }

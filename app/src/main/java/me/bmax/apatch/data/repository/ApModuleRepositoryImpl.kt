@@ -3,7 +3,6 @@ package me.bmax.apatch.data.repository
 import android.net.Uri
 import android.util.Log
 import com.topjohnwu.superuser.ShellUtils
-import com.topjohnwu.superuser.io.SuFile
 import me.bmax.apatch.APApplication
 import me.bmax.apatch.R
 import me.bmax.apatch.apApp
@@ -12,10 +11,11 @@ import me.bmax.apatch.ui.page.apm.ModuleInfo
 import me.bmax.apatch.util.HanziToPinyin
 import me.bmax.apatch.util.ModuleParser
 import me.bmax.apatch.util.createRootShell
-import me.bmax.apatch.util.getRootShell
 import me.bmax.apatch.util.hasMetaModule
 import me.bmax.apatch.util.listModuleJson
+import me.bmax.apatch.util.openSuFile
 import me.bmax.apatch.util.streamShellOutput
+import me.bmax.apatch.util.withRootShell
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -71,15 +71,19 @@ object ApModuleRepositoryImpl : ApModuleRepository {
         return Triple(zipUrl, version, changelog)
     }
 
-    override suspend fun checkMetaModuleWarning(modules: List<ModuleInfo>): String? {
-        val needsMount = modules.any { moduleNeedsMount("/data/adb/modules/${it.id}") }
-        if (!needsMount) return null
+    override suspend fun checkMetaModuleWarning(modules: List<ModuleInfo>): String? = withRootShell {
+        val needsMount = modules.any { module ->
+            val moduleDir = "/data/adb/modules/${module.id}"
+            openSuFile("$moduleDir/system").isDirectory &&
+                    !openSuFile("$moduleDir/skip_mount").isFile
+        }
+        if (!needsMount) return@withRootShell null
 
         val metaDir = "/data/adb/metamodule"
-        return when {
-            !SuFile.open("$metaDir/module.prop").isFile -> apApp.getString(R.string.no_meta_module_installed)
-            SuFile.open("$metaDir/remove").isFile -> apApp.getString(R.string.meta_module_removed)
-            SuFile.open("$metaDir/disable").isFile -> apApp.getString(R.string.meta_module_disabled)
+        when {
+            !openSuFile("$metaDir/module.prop").isFile -> apApp.getString(R.string.no_meta_module_installed)
+            openSuFile("$metaDir/remove").isFile -> apApp.getString(R.string.meta_module_removed)
+            openSuFile("$metaDir/disable").isFile -> apApp.getString(R.string.meta_module_disabled)
             else -> null
         }
     }
@@ -148,24 +152,15 @@ object ApModuleRepositoryImpl : ApModuleRepository {
             false
         } else {
             val moduleId = ModuleParser.readModuleId(archive)
-            moduleId != null && run {
-                val stagedDir = "/data/adb/modules_update/$moduleId"
-                val moduleDir = if (SuFile.open(stagedDir).isDirectory) {
-                    stagedDir
-                } else {
-                    "/data/adb/modules/$moduleId"
-                }
-                moduleNeedsMount(moduleDir)
+            moduleId != null && withRootShell {
+                openSuFile("/data/adb/modules_update/$moduleId/system").isDirectory ||
+                    openSuFile("/data/adb/modules/$moduleId/system").isDirectory
             }
         }
     } catch (error: Exception) {
         Log.w(TAG, "Check MetaModule requirement failed", error)
         false
     }
-
-    private fun moduleNeedsMount(moduleDir: String): Boolean =
-        SuFile.open("$moduleDir/system").isDirectory &&
-            !SuFile.open("$moduleDir/skip_mount").isFile
 
     override suspend fun runAction(
         moduleId: String,
@@ -187,8 +182,8 @@ object ApModuleRepositoryImpl : ApModuleRepository {
         return result.isSuccess
     }
 
-    private fun execApd(args: String): Boolean {
-        return ShellUtils.fastCmdResult(getRootShell(), "${APApplication.APD_PATH} $args")
+    private fun execApd(args: String): Boolean = withRootShell {
+        ShellUtils.fastCmdResult(this, "${APApplication.APD_PATH} $args")
     }
 
     private fun parseModuleInfo(obj: JSONObject, h2p: HanziToPinyin): ModuleInfo {

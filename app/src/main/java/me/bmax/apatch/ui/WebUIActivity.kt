@@ -8,6 +8,7 @@ import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.util.Log
 import android.view.ViewGroup
 import android.webkit.JsPromptResult
 import android.webkit.JsResult
@@ -18,6 +19,7 @@ import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
+import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -44,9 +46,13 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.lifecycleScope
 import androidx.webkit.WebViewAssetLoader
+import com.topjohnwu.superuser.NoShellException
 import kotlinx.coroutines.CancellableContinuation
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
 import me.bmax.apatch.APApplication
 import me.bmax.apatch.ui.component.loadingindicator.LoadingIndicator
 import me.bmax.apatch.ui.theme.APatchAppTheme
@@ -163,7 +169,13 @@ class WebUIActivity : ComponentActivity() {
         }
 
         lifecycleScope.launch {
-            setupWebView()
+            try {
+                setupWebView()
+            } catch (error: NoShellException) {
+                Log.e("WebUIActivity", "Unable to open the WebUI root shell", error)
+                Toast.makeText(this@WebUIActivity, error.message, Toast.LENGTH_LONG).show()
+                finish()
+            }
         }
 
         fileChooserLauncher = registerForActivityResult(
@@ -249,14 +261,22 @@ class WebUIActivity : ComponentActivity() {
             }
         }
 
+        var pendingPathHandler: SuFilePathHandler? = null
+        val pathHandler = try {
+            withContext(Dispatchers.IO) {
+                SuFilePathHandler(this@WebUIActivity, webRoot, { insets }, ::enableInsets).also {
+                    pendingPathHandler = it
+                }
+            }
+        } catch (error: CancellationException) {
+            pendingPathHandler?.close()
+            throw error
+        }
+        suFilePathHandler = pathHandler
+
         val webViewAssetLoader = WebViewAssetLoader.Builder()
             .setDomain("mui.kernelsu.org")
-            .addPathHandler(
-                "/",
-                SuFilePathHandler(this, webRoot, { insets }, { enable -> enableInsets(enable) }).also {
-                    suFilePathHandler = it
-                }
-            )
+            .addPathHandler("/", pathHandler)
             .build()
 
         val webViewClient = object : WebViewClient() {
