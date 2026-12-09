@@ -444,28 +444,14 @@ class PatchEngine(
         val logs = streamShellOutput(onLog)
         logs.add("****************************")
 
-        var patchCommand = mutableListOf("./busybox sh boot_patch.sh \"$0\" \"$@\"")
-        var isKpOld = false
         val superkeyToUse = if (useKey && state.superkey.isNotEmpty()) state.superkey else "su"
-
-        if (mode == PatchMode.PATCH_AND_INSTALL || mode == PatchMode.INSTALL_TO_NEXT_SLOT) {
-            val KPCheck = shell.newJob().add(
-                "${APApplication.SUPERCMD} ${ShellUtils.escapedString(APApplication.superKey)} -Z ${APApplication.MAGISK_SCONTEXT} -c whoami"
-            ).exec()
-            if (KPCheck.isSuccess && !isSuExecutable()) {
-                patchCommand.addAll(0, listOf(
-                    APApplication.SUPERCMD, APApplication.superKey, "-Z", APApplication.MAGISK_SCONTEXT, "-c"
-                ))
-                patchCommand.addAll(listOf(superkeyToUse, srcBoot.path, "true"))
-            } else {
-                patchCommand = mutableListOf("./busybox", "sh", "boot_patch.sh")
-                patchCommand.addAll(listOf(superkeyToUse, srcBoot.path, "true"))
-                isKpOld = true
-            }
-        } else {
-            patchCommand.addAll(0, listOf("sh", "-c"))
-            patchCommand.addAll(listOf(superkeyToUse, srcBoot.path))
+        val flashToDevice = mode == PatchMode.PATCH_AND_INSTALL || mode == PatchMode.INSTALL_TO_NEXT_SLOT
+        if (flashToDevice && !shell.isRoot) {
+            onError("Root shell is not available")
+            return@withContext
         }
+        val patchCommand = mutableListOf("./busybox", "sh", "boot_patch.sh", superkeyToUse, srcBoot.path)
+        if (flashToDevice) patchCommand.add("true")
 
         for (i in state.newExtrasFileName.indices) {
             patchCommand.addAll(listOf("-M", state.newExtrasFileName[i]))
@@ -482,29 +468,21 @@ class PatchEngine(
             patchCommand.addAll(listOf("-T", extra.type.desc))
         }
 
-        val builder = ProcessBuilder(patchCommand)
-        Log.i(TAG, "patchCommand: $patchCommand")
-        var succ: Boolean
-
-        if (isKpOld) {
-            // boot_patch.sh must run through the root shell (it flashes the boot
-            // image), so keep that but quote every argument shell-safely instead
-            // of hand-joining with '"'. escapedString single-quotes each element,
-            // which suppresses command substitution and quote break-out.
+        val succ = if (flashToDevice) {
             val resultString = patchCommand.joinToString(" ") { ShellUtils.escapedString(it) }
-            val result = shell.newJob().add(
-                "export ASH_STANDALONE=1", "cd $patchDir", resultString
-            ).to(logs, logs).exec()
-            succ = result.isSuccess
+            shell.newJob().add(
+                "export ASH_STANDALONE=1", "cd ${ShellUtils.escapedString(patchDir.path)} && $resultString"
+            ).to(logs, logs).exec().isSuccess
         } else {
-            builder.environment()["ASH_STANDALONE"] = "1"
-            builder.directory(patchDir)
-            builder.redirectErrorStream(true)
-            val process = builder.start()
+            val process = ProcessBuilder(patchCommand)
+                .directory(patchDir)
+                .redirectErrorStream(true)
+                .apply { environment()["ASH_STANDALONE"] = "1" }
+                .start()
 
             try {
                 process.inputStream.bufferedReader().useLines { lines -> lines.forEach(onLog) }
-                succ = process.waitFor() == 0
+                process.waitFor() == 0
             } finally {
                 if (process.isAlive) process.destroy()
             }
@@ -565,14 +543,15 @@ class PatchEngine(
             val outPath = File(outDir, outFilename)
             val inputUri = newBootFile.getUri(apApp)
 
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val outputWritten = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 val outUri = createDownloadUri(apApp, outFilename)
-                succ = insertDownload(apApp, outUri, inputUri)
+                insertDownload(apApp, outUri, inputUri)
             } else {
                 newBootFile.inputStream().copyAndClose(outPath.outputStream())
+                true
             }
 
-            if (succ) {
+            if (outputWritten) {
                 logs.add(" Output file is written to ")
                 logs.add(" ${outPath.path}")
             } else {

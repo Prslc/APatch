@@ -25,11 +25,6 @@ val checkSuperKeyValidation: (superKey: String) -> Boolean = { superKey ->
         superKey.none { it in SHELL_METACHARACTERS }
 }
 
-fun isSuExecutable(): Boolean {
-    val suFile = File("/system/bin/su")
-    return suFile.exists() && suFile.canExecute()
-}
-
 fun File.isSymbolicLink(): Boolean {
     return try {
         val canonicalFile = if (parent == null) this else File(parentFile!!.canonicalFile, name)

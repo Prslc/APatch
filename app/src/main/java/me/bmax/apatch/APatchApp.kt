@@ -62,7 +62,6 @@ class APApplication : Application(), SingletonImageLoader.Factory, Thread.Uncaug
 
     companion object {
         const val APD_PATH = "/data/adb/apd"
-        const val SUPERCMD = "/system/bin/truncate"
         const val APATCH_FOLDER = "/data/adb/ap/"
         const val APATCH_BIN_FOLDER = APATCH_FOLDER + "bin/"
         private const val APATCH_LOG_FOLDER = APATCH_FOLDER + "log/"

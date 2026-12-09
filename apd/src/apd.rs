@@ -16,6 +16,25 @@ use crate::{
     utils::{self, umask},
 };
 
+#[cfg(target_os = "android")]
+pub fn manager_shell(superkey: Option<&str>, global_mnt: bool) -> Result<()> {
+    use anyhow::{Context, ensure};
+
+    let legacy_key = superkey.map(CString::new).transpose()?;
+    let key = legacy_key.as_deref().unwrap_or(c"su");
+    let result = crate::supercall::request_root(key);
+    ensure!(
+        result == 0 && rustix::process::geteuid().is_root(),
+        "KernelPatch denied the Manager shell (result: {result})"
+    );
+
+    if global_mnt {
+        utils::switch_mnt_ns(1).context("Enter the global mount namespace")?;
+    }
+
+    Err(Command::new("/system/bin/sh").exec()).context("Start the Manager shell")
+}
+
 fn print_usage(opts: &Options) {
     let brief = "APatch\n\nUsage: <command> [options] [-] [user [argument...]]".to_string();
     print!("{}", opts.usage(&brief));

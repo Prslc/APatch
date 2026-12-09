@@ -54,6 +54,14 @@ enum Commands {
     /// Emulate system reboot (keep runtime-loaded modules active)
     SoftReboot,
 
+    /// Start a root shell for the Manager
+    #[cfg(target_os = "android")]
+    ManagerShell {
+        /// Enter PID 1's mount namespace before starting the shell
+        #[arg(long)]
+        global_mnt: bool,
+    },
+
     /// Jailbreak mode: load the KernelPatch module for this kernel and apply Magisk policy
     LateLoad {
         /// kernel module path (auto-detects KMI if omitted)
@@ -228,6 +236,11 @@ pub fn run() -> Result<()> {
 
     log::info!("command: {:?}", cli.command);
 
+    #[cfg(target_os = "android")]
+    if let Commands::ManagerShell { global_mnt } = cli.command {
+        return crate::apd::manager_shell(cli.superkey.as_deref(), global_mnt);
+    }
+
     if let Some(ref _superkey) = cli.superkey {
         supercall::privilege_apd_profile(&cli.superkey);
     }
@@ -242,6 +255,9 @@ pub fn run() -> Result<()> {
         Commands::Insmod { module, params } => insmod::insmod(&module, &params),
 
         Commands::SoftReboot => event::soft_reboot(cli.superkey),
+
+        #[cfg(target_os = "android")]
+        Commands::ManagerShell { .. } => unreachable!(),
 
         Commands::LateLoad {
             module,

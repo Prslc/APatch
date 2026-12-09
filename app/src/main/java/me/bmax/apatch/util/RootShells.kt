@@ -9,20 +9,12 @@ import com.topjohnwu.superuser.nio.ExtendedFile
 import com.topjohnwu.superuser.nio.FileSystemManager
 import me.bmax.apatch.APApplication
 import me.bmax.apatch.BuildConfig
+import me.bmax.apatch.apApp
 import java.io.Closeable
+import java.io.File
 import java.io.IOException
-import java.util.concurrent.ExecutionException
-import java.util.concurrent.FutureTask
-import java.util.concurrent.TimeUnit
-import java.util.concurrent.TimeoutException
 
 private const val TAG = "RootShells"
-private const val GLOBAL_SHELL_READY = "APATCH_GLOBAL_SHELL_READY"
-private const val GLOBAL_SHELL_COMMAND =
-    "if [ /proc/\$\$/ns/mnt -ef /proc/1/ns/mnt ]; then echo $GLOBAL_SHELL_READY; " +
-        "else exec /system/bin/nsenter --mount=/proc/1/ns/mnt -- /system/bin/sh -c " +
-        "'[ /proc/\$\$/ns/mnt -ef /proc/1/ns/mnt ] || exit 1; " +
-        "echo $GLOBAL_SHELL_READY; exec /system/bin/sh'; fi\n"
 
 class RootShellInitializer : Shell.Initializer() {
     override fun onInit(context: Context, shell: Shell): Boolean {
@@ -126,61 +118,39 @@ internal fun Shell.openSuFile(path: String): ExtendedFile =
 private fun createShell(superKey: String, globalMnt: Boolean, requireRoot: Boolean): Shell {
     Shell.enableVerboseLogging = BuildConfig.DEBUG
     val builder = Shell.Builder.create().setInitializers(RootShellInitializer::class.java)
-    val contextArgs = arrayOf("-Z", APApplication.MAGISK_SCONTEXT)
-    val commands = listOf(
-        "APatch" to arrayOf(APApplication.SUPERCMD, superKey, *contextArgs),
-        "su" to if (globalMnt) arrayOf("su", "-mm") else arrayOf("su")
-    )
 
-    for ((name, command) in commands) {
-        val shell = try {
-            builder.build(*command)
-        } catch (_: NoShellException) {
-            Log.d(TAG, "$name shell failed to start")
-            continue
-        }
-        var usable = false
-        try {
-            usable = shell.isRoot && shell.isAlive &&
-                (!globalMnt || shell.enterGlobalMountNamespace())
-            if (usable) return shell
-        } finally {
-            if (!usable) closeShell(shell)
-        }
-        Log.d(TAG, "$name shell did not provide the requested root shell")
+    if (!globalMnt) {
+        builder.buildRootShell("su", "su")?.let { return it }
     }
+
+    val apd = File(apApp.applicationInfo.nativeLibraryDir, "libapd.so").absolutePath
+    val command = buildList {
+        add(apd)
+        // Legacy installs may still need the saved SuperKey during upgrade.
+        if (superKey.isNotEmpty() && superKey != "su") {
+            add("--superkey=$superKey")
+        }
+        add("manager-shell")
+        if (globalMnt) add("--global-mnt")
+    }
+    builder.buildRootShell("apd", *command.toTypedArray())?.let { return it }
 
     if (globalMnt) throw NoShellException("Global mount namespace shell is not available")
     if (requireRoot) throw NoShellException("Root shell is not available")
     return builder.build("sh")
 }
 
-private fun Shell.enterGlobalMountNamespace(): Boolean {
-    // Wait for the new shell before handing its streams back to libsu.
-    val task = FutureTask {
-        var entered = false
-        execTask { stdin, stdout, _ ->
-            stdin.write(GLOBAL_SHELL_COMMAND.toByteArray())
-            stdin.flush()
-            entered = stdout.bufferedReader().readLine() == GLOBAL_SHELL_READY
-        }
-        entered
+private fun Shell.Builder.buildRootShell(name: String, vararg command: String): Shell? {
+    val shell = try {
+        build(*command)
+    } catch (_: NoShellException) {
+        Log.d(TAG, "$name shell failed to start")
+        return null
     }
-    Shell.EXECUTOR.execute(task)
-    return try {
-        task.get(10, TimeUnit.SECONDS)
-    } catch (error: InterruptedException) {
-        task.cancel(true)
-        Thread.currentThread().interrupt()
-        throw NoShellException("Interrupted while entering the global mount namespace", error)
-    } catch (error: ExecutionException) {
-        Log.d(TAG, "Could not enter the global mount namespace", error)
-        false
-    } catch (_: TimeoutException) {
-        task.cancel(true)
-        Log.d(TAG, "Timed out entering the global mount namespace")
-        false
-    }
+    if (shell.isRoot && shell.isAlive) return shell
+    closeShell(shell)
+    Log.d(TAG, "$name shell did not provide root")
+    return null
 }
 
 private fun closeShell(shell: Shell) {

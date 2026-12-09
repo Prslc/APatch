@@ -308,17 +308,19 @@ pub fn refresh_ap_package_list(skey: &CStr, mutex: &Arc<Mutex<()>>) {
     }
 }
 
-pub fn privilege_apd_profile(superkey: &Option<String>) {
-    let key = convert_superkey(superkey);
-
-    let all_allow_ctx = "u:r:magisk:s0";
+pub fn request_root(key: &CStr) -> c_long {
     let profile = SuProfile {
         uid: process::id().try_into().expect("PID conversion failed"),
         to_uid: 0,
-        scontext: convert_string_to_u8_array(all_allow_ctx),
+        scontext: convert_string_to_u8_array("u:r:magisk:s0"),
     };
+    sc_su(key, &profile)
+}
+
+pub fn privilege_apd_profile(superkey: &Option<String>) {
+    let key = convert_superkey(superkey);
     if let Some(ref key) = key {
-        let result = sc_su(key, &profile);
+        let result = request_root(key);
         info!("[privilege_apd_profile] result = {}", result);
     }
 }
