@@ -11,12 +11,13 @@ use std::{
 };
 
 use anyhow::{Ok, Result, bail};
+use extattr::{Flags as XattrFlags, fgetxattr, fsetxattr};
 use libc::{
     EINTR, SIG_BLOCK, SIG_UNBLOCK, SIGWINCH, TIOCGWINSZ, TIOCSWINSZ, fork,
     pthread_sigmask, sigaddset, sigemptyset, sigset_t, sigwait, waitpid, winsize,
 };
 use rustix::{
-    fs::{Mode, OFlags, open},
+    fs::{Gid, Mode, OFlags, Uid, fchown, fstat, fstatfs, open},
     io::dup,
     ioctl::{Getter, Opcode, ioctl, opcode},
     process::setsid,
@@ -170,6 +171,43 @@ fn create_transfer(ptmx: OwnedFd) -> Result<()> {
     exit(code)
 }
 
+const PTY_BYPASS_MAGIC: libc::c_long = 0x5054_5901;
+const PTY_BYPASS_CMD_REGISTER: libc::c_long = 1;
+
+fn tty_owner(tty_in: bool, tty_out: bool, tty_err: bool) -> Option<(u32, u32)> {
+    let st = if tty_in {
+        fstat(stdin())
+    } else if tty_out {
+        fstat(stdout())
+    } else if tty_err {
+        fstat(stderr())
+    } else {
+        return None;
+    }
+    .ok()?;
+    Some((st.st_uid as u32, st.st_gid as u32))
+}
+
+fn tty_selinux_context<F: AsFd>(fd: F) -> Option<Vec<u8>> {
+    if fstatfs(&fd).ok()?.f_type as i64 != libc::DEVPTS_SUPER_MAGIC as i64 {
+        return None;
+    }
+    fgetxattr(fd.as_fd().as_raw_fd(), "security.selinux")
+        .ok()
+        .filter(|con| !con.is_empty())
+}
+
+fn register_pty_fd(fd: RawFd) -> bool {
+    unsafe {
+        libc::syscall(
+            libc::SYS_prctl,
+            PTY_BYPASS_MAGIC,
+            PTY_BYPASS_CMD_REGISTER,
+            fd as libc::c_long,
+        ) == 0
+    }
+}
+
 pub fn prepare_pty() -> Result<()> {
     let tty_in = isatty(stdin());
     let tty_out = isatty(stdout());
@@ -177,6 +215,15 @@ pub fn prepare_pty() -> Result<()> {
     if !tty_in && !tty_out && !tty_err {
         return Ok(());
     }
+
+    let owner = tty_owner(tty_in, tty_out, tty_err);
+    let selinux_context = if tty_in {
+        tty_selinux_context(stdin())
+    } else if tty_out {
+        tty_selinux_context(stdout())
+    } else {
+        tty_selinux_context(stderr())
+    };
 
     let mut pts_path = format!("{}/{}", get_tmp_path(), PTS_NAME);
     if !std::path::Path::new(&pts_path).exists() {
@@ -190,6 +237,27 @@ pub fn prepare_pty() -> Result<()> {
     create_transfer(ptmx_fd)?;
     setsid()?;
     let pty_fd = open(format!("{pts_path}/{pty_num}"), OFlags::RDWR, Mode::empty())?;
+    if register_pty_fd(pty_fd.as_raw_fd()) {
+        if let Some(con) = selinux_context.as_deref() {
+            if let Err(e) = fsetxattr(
+                pty_fd.as_raw_fd(),
+                "security.selinux",
+                con,
+                XattrFlags::empty(),
+            ) {
+                log::warn!("failed to copy tty SELinux context: {e}");
+            }
+        }
+        if let Some((uid, gid)) = owner {
+            if let Err(e) = fchown(
+                &pty_fd,
+                Some(Uid::from_raw(uid)),
+                Some(Gid::from_raw(gid)),
+            ) {
+                log::warn!("failed to chown su pty: {e}");
+            }
+        }
+    }
     if tty_in {
         dup2_stdin(&pty_fd)?;
     }
